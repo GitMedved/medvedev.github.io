@@ -1,258 +1,451 @@
+const questPixelSize = 3;
+
 const drawQuest = (() => {
     "use strict";
 
     const { height, groundY, playerWidth, playerHeight, bugWidth } = questEngine;
-    const tileWidth = 340;
+    const px = value => Math.round(value / questPixelSize);
+    const base = px(groundY);
+    const screenHeight = px(height);
+    const sceneryWidth = 560;
+    const landscapes = new Map();
+    const themes = {
+        meadow: {
+            sky: "#94d7ff", lowSky: "#b9ebfc", far: "#abdcc6", farShade: "#93d0b7",
+            hill: "#8bd283", hillShade: "#68bc72", grass: "#79c853", grassLight: "#beea75",
+            canopy: "#59ad63", canopyLight: "#8bd56d", canopyShade: "#429359", trunk: "#98734c",
+            ground: "#c48a54", earth: "#dba56b", clay: "#ad7241", edge: "#44823f",
+            stone: "#94a385", stoneLight: "#b7c4a4", stoneShade: "#738467",
+            water: "#62c3e4", deepWater: "#449cc3",
+            trees: [[11, 27], [102, 19], [218, 26], [305, 20], [439, 28], [528, 22]],
+        },
+        clearing: {
+            sky: "#a2ddfb", lowSky: "#c3edfa", far: "#a9d8be", farShade: "#8dc9a5",
+            hill: "#82bd7e", hillShade: "#62ad71", grass: "#6aa94c", grassLight: "#b4dc66",
+            canopy: "#4e9e66", canopyLight: "#84cc6d", canopyShade: "#367959", trunk: "#a67e56",
+            ground: "#be8857", earth: "#d4a16b", clay: "#9f673e", edge: "#3d7847",
+            stone: "#9ca589", stoneLight: "#c1c7a8", stoneShade: "#758465",
+            water: "#6ac8e0", deepWater: "#4da1bc",
+            trees: [[11, 47], [41, 38], [75, 50], [120, 29], [153, 40], [234, 41], [272, 49], [310, 34], [361, 53], [417, 37], [479, 48], [541, 42]],
+        },
+        river: {
+            sky: "#8dd5f8", lowSky: "#b9eaf6", far: "#a6d9c2", farShade: "#88cbb8",
+            hill: "#70bc90", hillShade: "#59ab80", grass: "#70bd65", grassLight: "#b3e777",
+            canopy: "#4eaa75", canopyLight: "#81cb79", canopyShade: "#438967", trunk: "#94734d",
+            ground: "#bd8759", earth: "#d6a475", clay: "#a36d48", edge: "#3e8553",
+            stone: "#97ac9b", stoneLight: "#b9c9b9", stoneShade: "#688780",
+            water: "#71cfe3", deepWater: "#4da6c6",
+            trees: [[19, 27], [148, 23], [221, 17], [349, 22], [470, 27], [529, 18]],
+        },
+    };
 
-    function ready(image) {
-        return image?.complete && image.naturalWidth;
+    function layer(width, height, fill) {
+        const image = document.createElement("canvas");
+        image.width = width;
+        image.height = height;
+        fill(image.getContext("2d"));
+        return image;
     }
 
-    function drawBackdrop(ctx, width, run, image, camera, motion) {
-        if (!ready(image)) {
-            const sky = ctx.createLinearGradient(0, 0, 0, height);
-            sky.addColorStop(0, "#a9d5f2");
-            sky.addColorStop(.62, "#edf3e7");
-            sky.addColorStop(1, "#b7cb94");
-            ctx.fillStyle = sky;
-            ctx.fillRect(0, 0, width, height);
-            return;
+    function sprite(rows, colors) {
+        return layer(Math.max(...rows.map(row => row.length)), rows.length, ctx => {
+            rows.forEach((row, y) => {
+                [...row].forEach((cell, x) => {
+                    if (!colors[cell]) return;
+                    ctx.fillStyle = colors[cell];
+                    ctx.fillRect(x, y, 1, 1);
+                });
+            });
+        });
+    }
+
+    const hiker = sprite([
+        ".....oooooo......",
+        "....oGGggggo.....",
+        "....ogggggggoo...",
+        "....ogggggggggo..",
+        ".....osssSsso....",
+        ".....osSsesoo....",
+        "......osssssoo...",
+        "..oo..osSssso....",
+        ".oBboo..osoo.....",
+        "obbBotTtttto.....",
+        "obbboTttttoso....",
+        "oBbboTttttosso...",
+        ".obooTttttto.....",
+        "..oooTttttoo.....",
+        ".....oooooo......",
+    ], {
+        o: "#29443a", g: "#4ba968", G: "#a1dc70", s: "#f4b877", S: "#ffdd9e",
+        e: "#273c36", B: "#e8b558", b: "#b7803f", t: "#59a8b5", T: "#a3d7cf",
+    });
+
+    const beetle = sprite([
+        "..oo......o...",
+        ".o..o....o.o..",
+        "....oooooo.o..",
+        "...oaaaAaoooo.",
+        "..oaAaaAasooeo",
+        ".oaaAaaaaaoooo",
+        ".ooooooooooo..",
+    ], { o: "#543b45", a: "#a65b69", A: "#e5917c", s: "#fdc189", e: "#fff7d9" });
+
+    const leaf = sprite([
+        "......ooo...",
+        "....oogggo..",
+        "...oggGggo..",
+        "..oggGGgo...",
+        ".ogGgGgoo...",
+        ".oggGoo.....",
+        ".oGoo.......",
+        ".oo.........",
+        "o...........",
+    ], { o: "#34784b", g: "#71cc64", G: "#d5f382" });
+
+    const notebook = sprite([
+        "..oooooo...",
+        ".oWWWWWWo..",
+        "oWllWlWwo..",
+        "oWWWWWWwo..",
+        "oWlWllwwo..",
+        "oWWWWWwwo..",
+        "oWllllwwo..",
+        "oWWWWWwwo..",
+        ".obbbbbo...",
+        "..ooooo....",
+    ], { o: "#835331", W: "#fff0bf", w: "#ecc687", l: "#d6a969", b: "#b48251" });
+
+    const cairn = sprite([
+        ".....oo......",
+        "....oSso.....",
+        "...osSSso....",
+        "...oooooo....",
+        "..oSSsssoo...",
+        "..osSsssso...",
+        "..ooooooooo..",
+        ".oSSssSsssso.",
+        ".ossssssssdo.",
+        "ooooooooooooo",
+    ], { o: "#60736a", S: "#dae4c7", s: "#b0c2ae", d: "#9aaf9f" });
+
+    function oval(ctx, x, y, rx, ry, color) {
+        ctx.fillStyle = color;
+        for (let i = -rx; i <= rx; i++) {
+            const span = Math.floor(ry * Math.sqrt(1 - (i / rx) ** 2));
+            ctx.fillRect(x + i, y - span, 1, span * 2 + 1);
         }
-
-        const ratio = image.naturalWidth / image.naturalHeight;
-        const artWidth = Math.max(width * 1.12, height * ratio);
-        const artHeight = artWidth / ratio;
-        const drift = motion ? camera / (run.level.length - width) : .5;
-        const parallax = width < 800 ? .15 + drift * .7 : drift;
-        ctx.drawImage(image, -(artWidth - width) * parallax, (height - artHeight) * .54, artWidth, artHeight);
     }
 
-    function contactShadow(ctx, x, y, width, opacity = .25) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(1, .23);
-        const radius = width / 2;
-        const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-        shade.addColorStop(0, `rgba(35, 34, 20, ${opacity})`);
-        shade.addColorStop(1, "rgba(35, 34, 20, 0)");
-        ctx.fillStyle = shade;
-        ctx.fillRect(-radius, -radius, width, width);
-        ctx.restore();
-    }
+    const cloud = layer(42, 20, ctx => {
+        oval(ctx, 12, 13, 11, 5, "#dbf4ff");
+        oval(ctx, 27, 13, 13, 5, "#dbf4ff");
+        oval(ctx, 11, 10, 10, 4, "#fffef7");
+        oval(ctx, 19, 8, 10, 7, "#fffef7");
+        oval(ctx, 28, 8, 8, 5, "#fffef7");
+        oval(ctx, 33, 11, 8, 4, "#fffef7");
+        ctx.fillStyle = "#fffef7";
+        ctx.fillRect(5, 10, 31, 4);
+    });
 
-    function drawObject(ctx, image, x, feet, maxWidth, maxHeight, facing = 1, tilt = 0) {
-        if (!ready(image)) return;
-        const scale = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
-        const width = image.naturalWidth * scale;
-        const height = image.naturalHeight * scale;
-        ctx.save();
-        ctx.translate(x, feet);
-        ctx.scale(facing, 1);
-        if (tilt) ctx.rotate(tilt);
-        ctx.drawImage(image, -width / 2, -height, width, height);
-        ctx.restore();
-    }
-
-    function drawStream(ctx, x, end, image, time) {
-        const y = groundY + 51;
-        const span = end - x;
-        if (!ready(image)) {
-            const gradient = ctx.createLinearGradient(0, y, 0, height);
-            gradient.addColorStop(0, "#adcac3");
-            gradient.addColorStop(1, "#597c69");
-            ctx.fillStyle = gradient;
-            ctx.fillRect(x - 6, y, span + 12, height - y);
-            return;
+    function drawHill(ctx, center, foot, radius, rise, color) {
+        ctx.fillStyle = color;
+        for (let i = -radius; i <= radius; i += 2) {
+            const slope = Math.floor(rise * Math.sqrt(1 - (i / radius) ** 2));
+            ctx.fillRect(center + i, foot - slope, 2, screenHeight - foot + slope);
         }
-
-        const drift = Math.sin(time * .9) * 6;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x - 6, y, span + 12, height - y);
-        ctx.clip();
-        ctx.drawImage(image, x - 16 + drift, y, span + 32, height - y + 2);
-        ctx.restore();
     }
 
-    function drawEarth(ctx, start, end, from, to, image, flowers, length) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(start, groundY - 10);
-        ctx.lineTo(end, groundY - 10);
-        ctx.lineTo(end, groundY + 2);
-        ctx.lineTo(end === length ? end : end - 4, groundY + 29);
-        ctx.lineTo(end, height);
-        ctx.lineTo(start, height);
-        ctx.lineTo(start ? start + 5 : start, groundY + 40);
-        ctx.lineTo(start, groundY + 3);
-        ctx.closePath();
-        ctx.clip();
+    function drawTree(ctx, x, y, height, theme) {
+        const crown = Math.round(height * .27);
+        ctx.fillStyle = theme.trunk;
+        ctx.fillRect(x - 2, y - height + crown, height >= 37 ? 5 : 3, height - crown + 2);
+        if (height >= 37) {
+            ctx.fillStyle = "#dfbf8b";
+            ctx.fillRect(x - 1, y - height + crown + 5, 1, height - crown - 7);
+        }
+        const top = y - height + 5;
+        oval(ctx, x, top + 8, crown + 2, crown, theme.canopyShade);
+        oval(ctx, x - crown + 3, top + 7, crown, crown - 2, theme.canopy);
+        oval(ctx, x + crown - 3, top + 6, crown, crown - 1, theme.canopy);
+        oval(ctx, x - 3, top, crown, crown - 1, theme.canopy);
+        oval(ctx, x - 4, top - 2, Math.max(3, crown - 4), Math.max(2, crown - 6), theme.canopyLight);
+        ctx.fillStyle = theme.canopyLight;
+        ctx.fillRect(x + crown - 1, top + 1, 3, 2);
+    }
 
-        ctx.fillStyle = "#8b7152";
-        ctx.fillRect(start, groundY + 1, end - start, height - groundY);
-        if (ready(image)) {
-            const first = Math.floor(Math.max(from, start) / tileWidth);
-            const last = Math.floor(Math.min(to, end) / tileWidth);
-            for (let tile = first; tile <= last; tile++) {
-                ctx.save();
-                ctx.translate(tile * tileWidth, groundY - 10);
-                if (tile % 2) {
-                    ctx.translate(tileWidth, 0);
-                    ctx.scale(-1, 1);
-                }
-                ctx.drawImage(image, 0, 0, tileWidth, height - groundY + 10);
-                ctx.restore();
+    function landscape(id, theme) {
+        if (landscapes.has(id)) return landscapes.get(id);
+        const scene = layer(sceneryWidth, screenHeight, ctx => {
+            ctx.fillStyle = theme.lowSky;
+            ctx.fillRect(0, 0, sceneryWidth, screenHeight);
+            const shiftingHills = id === "river" ? 18 : 0;
+            for (let i = 0; i < 7; i++) {
+                drawHill(ctx, i * 105 - 17, 128, 71, 28 + (i * 13 + shiftingHills) % 20, theme.far);
+                drawHill(ctx, i * 105 + 27, 132, 55, 18 + i * 9 % 20, theme.farShade);
             }
-        } else {
-            ctx.fillStyle = "#6a8b42";
-            ctx.fillRect(start, groundY - 3, end - start, 10);
-        }
-        ctx.restore();
-
-        const stride = 143;
-        const firstPatch = Math.max(0, Math.floor((from - start) / stride));
-        for (let index = firstPatch; ; index++) {
-            const x = start + 112 + index * stride + Math.sin(index * 4.8) * 24;
-            if (x > Math.min(end - 24, to + 45)) break;
-            drawObject(ctx, flowers, x, groundY + 4, 55 + 9 * (index % 3), 18, index % 2 ? -1 : 1);
-        }
-    }
-
-    function drawTerrain(ctx, run, from, to, art, motion) {
-        const { level } = run;
-        level.ground.forEach(([start, end], index) => {
-            const next = level.ground[index + 1]?.[0];
-            if (next && next > from && end < to) drawStream(ctx, end, next, art.get("water"), motion ? run.time : 0);
+            for (let i = 0; i < 7; i++) {
+                drawHill(ctx, i * 104 - 3, 142, 74, 21 + i * 11 % 15, theme.hill);
+                drawHill(ctx, i * 100 + 30, 146, 62, 9 + i * 7 % 9, theme.hillShade);
+            }
+            if (id === "river") {
+                ctx.fillStyle = theme.water;
+                ctx.fillRect(0, 137, sceneryWidth, 16);
+                ctx.fillStyle = "#baf2f6";
+                for (let x = 3; x < sceneryWidth; x += 24) ctx.fillRect(x, 139 + x % 9, 10, 1);
+            }
+            ctx.fillStyle = theme.hillShade;
+            ctx.fillRect(0, id === "river" ? 148 : 144, sceneryWidth, 36);
+            for (const [x, height] of theme.trees) drawTree(ctx, x, base - 3, height, theme);
+            ctx.fillStyle = theme.hill;
+            for (let i = 0; i < 52; i++) {
+                const x = i * 11 + i % 3;
+                ctx.fillRect(x, base - 8 + i % 4, 3 + i % 6, 2);
+            }
         });
 
-        const rock = art.get("rock");
-        for (const [x, y, size] of level.ledges) {
-            if (x + size < from || x > to || !ready(rock)) continue;
-            contactShadow(ctx, x + size * .52, groundY, size * .97, .35);
-            ctx.save();
-            ctx.translate(x, y - 4);
-            if (x % 2) {
-                ctx.translate(size, 0);
-                ctx.scale(-1, 1);
-            }
-            ctx.drawImage(rock, 0, 0, size, groundY - y + 8);
-            ctx.restore();
-        }
+        // Keep sky and hills separate so foreground movement is easy to read.
+        const hillStart = 70;
+        const hills = layer(sceneryWidth, screenHeight - hillStart, ctx => {
+            ctx.drawImage(scene, 0, -hillStart);
+        });
+        landscapes.set(id, hills);
+        return hills;
+    }
 
-        for (const [start, end] of level.ground) {
-            if (end < from || start > to) continue;
-            drawEarth(ctx, start, end, from, to, art.get("ground"), art.get("flowers"), level.length);
+    function drawBackdrop(ctx, width, run, theme, camera, motion) {
+        ctx.fillStyle = theme.sky;
+        ctx.fillRect(0, 0, width, screenHeight);
+        ctx.fillStyle = theme.lowSky;
+        ctx.fillRect(0, 70, width, 30);
+        const shift = motion ? Math.floor(camera * .11) : 0;
+        ctx.drawImage(landscape(run.level.id, theme), -shift, 70);
+        const cloudDrift = motion ? Math.floor(camera * .07 + run.time * 2.3) : 0;
+        [
+            [12, 15, 39, 19], [85, 32, 27, 13], [145, 12, 53, 25],
+            [232, 36, 38, 18], [286, 15, 49, 23], [367, 29, 33, 16], [431, 11, 45, 21],
+        ].forEach(([x, y, w, h]) => {
+            const offset = ((x - cloudDrift + 50) % 493 + 493) % 493 - 50;
+            ctx.drawImage(cloud, offset, y, w, h);
+        });
+    }
+
+    function water(ctx, x, width, theme, time) {
+        const y = base + 13;
+        ctx.fillStyle = theme.water;
+        ctx.fillRect(x, y, width, screenHeight - y);
+        ctx.fillStyle = theme.deepWater;
+        ctx.fillRect(x, y + 8, width, screenHeight - y - 8);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, width, screenHeight - y);
+        ctx.clip();
+        ctx.fillStyle = "#dcf7f8";
+        const ripple = Math.floor(time * 13);
+        for (let i = 0; i < 7; i++) {
+            const offset = ((i * 11 + ripple) % (width + 10)) - 5;
+            ctx.fillRect(x + offset, y + 1 + (i * 3) % 11, 4 + i % 3, 1);
+        }
+        ctx.restore();
+    }
+
+    function drawEarth(ctx, x, right, theme) {
+        const width = right - x;
+        ctx.fillStyle = theme.ground;
+        ctx.fillRect(x, base, width, screenHeight - base);
+        ctx.fillStyle = theme.earth;
+        ctx.fillRect(x, base + 6, width, 5);
+        ctx.fillStyle = theme.clay;
+        ctx.fillRect(x, base + 4, width, 2);
+        ctx.fillRect(x, screenHeight - 4, width, 4);
+        ctx.fillStyle = theme.edge;
+        ctx.fillRect(x, base + 3, width, 2);
+        ctx.fillStyle = theme.grass;
+        ctx.fillRect(x, base, width, 3);
+        ctx.fillStyle = theme.grassLight;
+        ctx.fillRect(x, base, width, 1);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, base - 6, width, screenHeight - base + 6);
+        ctx.clip();
+        for (let i = 0; x + i * 9 < right; i++) {
+            const tile = x + i * 9;
+            const speck = i * 13 % 8;
+            ctx.fillStyle = theme.earth;
+            ctx.fillRect(tile + 4, base + 15 + speck, 2, 1);
+            ctx.fillRect(tile + 5, base + 16 + speck, 2, 1);
+            ctx.fillStyle = theme.clay;
+            ctx.fillRect(tile + 1, base + 22 - speck, 2, 2);
+            ctx.fillStyle = theme.edge;
+            ctx.fillRect(tile + 1, base - (1 + i % 3), 1, 1 + i % 3);
+            if (i % 9 === 2) {
+                ctx.fillRect(tile + 4, base - 5, 1, 5);
+                ctx.fillStyle = "#fff4cc";
+                ctx.fillRect(tile + 3, base - 6, 3, 1);
+                ctx.fillRect(tile + 4, base - 7, 1, 3);
+                ctx.fillStyle = "#e9b957";
+                ctx.fillRect(tile + 4, base - 6, 1, 1);
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawRock(ctx, x, y, width, theme) {
+        const depth = base - y;
+        ctx.fillStyle = theme.stoneShade;
+        ctx.fillRect(x + 5, y + 6, width - 7, depth - 6);
+        ctx.fillRect(x + 2, y + 4, width - 3, depth - 15);
+        ctx.fillStyle = theme.stone;
+        ctx.fillRect(x, y + 3, width, 7);
+        ctx.fillRect(x + 5, y + 10, width - 10, depth - 14);
+        ctx.fillStyle = theme.stoneLight;
+        for (let i = x + 7; i < x + width - 6; i += 9) {
+            const height = 3 + i % 4;
+            ctx.fillRect(i, y + 7 + i % 6, 5, height);
+            ctx.fillRect(i + 2, y + 9 + i % 6 + height, 4, 2);
+        }
+        ctx.fillStyle = theme.edge;
+        ctx.fillRect(x, y + 3, width, 1);
+        ctx.fillStyle = theme.grass;
+        ctx.fillRect(x, y, width, 3);
+        ctx.fillStyle = theme.grassLight;
+        ctx.fillRect(x + 2, y, width - 4, 1);
+    }
+
+    function drawTerrain(ctx, run, from, to, theme, motion) {
+        run.level.ground.forEach(([start, end], index) => {
+            if (px(end) >= from && px(start) <= to) drawEarth(ctx, px(start), px(end), theme);
+            const next = run.level.ground[index + 1]?.[0];
+            if (next && px(end) < to && px(next) > from) {
+                water(ctx, px(end), px(next) - px(end), theme, motion ? run.time : 0);
+            }
+        });
+        for (const [x, y, size] of run.level.ledges) {
+            if (px(x + size) >= from && px(x) <= to) drawRock(ctx, px(x), px(y), px(x + size) - px(x), theme);
         }
     }
 
-    function label(ctx, text, x, y, accent = "#263a2d", size = 14) {
-        ctx.save();
-        ctx.font = `650 ${size}px system-ui, sans-serif`;
+    function label(ctx, text, x, y, ink = "#305338") {
+        ctx.font = "bold 6px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const width = ctx.measureText(text).width + 16;
-        const height = size + 9;
-        ctx.fillStyle = "rgba(255, 253, 243, .96)";
-        ctx.beginPath();
-        if (typeof ctx.roundRect === "function") {
-            ctx.roundRect(x - width / 2, y - height / 2, width, height, 7);
-        } else {
-            ctx.rect(x - width / 2, y - height / 2, width, height);
-        }
-        ctx.fill();
-        ctx.fillStyle = accent;
-        ctx.fillText(text, x, y);
-        ctx.restore();
+        const width = Math.ceil(ctx.measureText(text).width) + 6;
+        const left = Math.round(x - width / 2);
+        ctx.fillStyle = "#537b5480";
+        ctx.fillRect(left, y - 3, width, 10);
+        ctx.fillStyle = "#fffce7";
+        ctx.fillRect(left, y - 4, width, 9);
+        ctx.fillStyle = ink;
+        ctx.fillText(text, x, y + 1);
     }
 
-    function drawMarker(ctx, cairn, x, text, large = false) {
-        const width = large ? 68 : 48;
-        const height = large ? 70 : 47;
-        contactShadow(ctx, x, groundY, width * 1.1);
-        drawObject(ctx, cairn, x, groundY + 1, width, height, large ? -1 : 1);
-        label(ctx, text, x, groundY - height - 13);
+    function drawMarker(ctx, x, text, large) {
+        const width = large ? 21 : 15;
+        const height = large ? 17 : 12;
+        ctx.drawImage(cairn, x - Math.floor(width / 2), base - height + 1, width, height);
+        label(ctx, text, x, base - height - 5);
     }
 
-    function drawPickup(ctx, item, run, art, copy) {
-        const [id, x, y] = item;
-        const isFile = id === "file";
-        const image = art.get(isFile ? "notebook" : "leaf");
-        const surface = run.solids.reduce((nearest, solid) => {
-            return solid.x <= x && solid.end >= x && solid.y >= y ? Math.min(nearest, solid.y) : nearest;
-        }, groundY);
-
-        contactShadow(ctx, x, surface, 33);
-        drawObject(ctx, image, x, surface + 1, isFile ? 42 : 33, isFile ? 37 : 30);
-        label(ctx, isFile ? copy.file : questSkillNames[id], x, y - 10, isFile ? "#64492f" : "#304e38");
+    function drawPickup(ctx, [id, x, y], time, copy, motion) {
+        const file = id === "file";
+        const art = file ? notebook : leaf;
+        const lift = motion ? Math.round(Math.sin(time * 5 + x / 142) * 1.4) : 0;
+        const left = px(x) - Math.floor(art.width / 2);
+        const top = px(y) - 5 + lift;
+        ctx.drawImage(art, left, top);
+        label(ctx, file ? copy.file : questSkillNames[id], px(x), top - 7, file ? "#734c38" : "#305338");
     }
 
-    function drawBeetle(ctx, image, bug, time, motion) {
-        const x = bug.x + bugWidth / 2;
-        const gait = motion ? Math.sin(time * 19 + bug.offset) * .04 : 0;
-        contactShadow(ctx, x, groundY + 1, bugWidth * 1.22, .33);
-        drawObject(ctx, image, x, groundY + 1, bugWidth + 4, 21, bug.facing, gait);
-    }
-
-    function drawHiker(ctx, image, player, time, motion) {
-        const x = player.x + playerWidth / 2;
-        const feet = player.y + playerHeight;
-        if (player.grounded) contactShadow(ctx, x + 2, feet, 41, .34);
-        if (!ready(image)) return;
-
-        const frameWidth = image.naturalWidth / 3;
-        const frameHeight = image.naturalHeight / 2;
-        const walking = motion && Math.abs(player.vx) > 25;
-        const frame = !player.grounded ? 5 : walking ? 1 + Math.floor(time * 8.5) % 4 : 0;
-        const size = 62;
-        const width = size * frameWidth / frameHeight;
+    function drawBeetle(ctx, bug, time, motion) {
+        const x = px(bug.x + bugWidth / 2);
+        const step = motion ? Math.floor(time * 14 + bug.offset) % 2 : 0;
         ctx.save();
-        ctx.translate(x, feet + 1);
-        ctx.scale(player.facing, 1);
-        ctx.drawImage(image, frame % 3 * frameWidth, Math.floor(frame / 3) * frameHeight,
-            frameWidth, frameHeight, -width / 2, -size, width, size);
+        ctx.translate(x, base);
+        ctx.scale(bug.facing, 1);
+        ctx.drawImage(beetle, -7, -8 + step);
+        ctx.fillStyle = "#543b45";
+        ctx.fillRect(-5 + step, -2, 2, 2);
+        ctx.fillRect(-1 - step, -2, 2, 2);
+        ctx.fillRect(4 + step, -2, 2, 2);
         ctx.restore();
     }
 
-    function drawPickupNotes(ctx, run, copy, motion) {
+    function drawHiker(ctx, player, time, motion) {
+        const x = px(player.x + playerWidth / 2);
+        const feet = px(player.y + playerHeight);
+        const airborne = !player.grounded;
+        const moving = motion && Math.abs(player.vx) > 25;
+        const step = moving ? [-2, 0, 2, 0][Math.floor(time * 14) % 4] : 0;
+        const bob = airborne ? 0 : Math.abs(step) / 2;
+        ctx.save();
+        ctx.translate(x, feet);
+        ctx.scale(player.facing, 1);
+        if (motion && player.immunity > 0 && Math.floor(time * 12) % 2) ctx.globalAlpha = .60;
+        const forward = airborne ? 2 : step;
+        const back = airborne ? -2 : -step;
+        const lift = airborne ? 2 : 0;
+        ctx.fillStyle = "#29443a";
+        ctx.fillRect(-4 + back, -7 - lift, 4, 6);
+        ctx.fillRect(0 + forward, -7, 4, 6);
+        ctx.fillStyle = "#4d7458";
+        ctx.fillRect(-3 + back, -6 - lift, 2, 4);
+        ctx.fillRect(1 + forward, -6, 2, 4);
+        ctx.fillStyle = "#694831";
+        ctx.fillRect(-4 + back, -2 - lift, 5, 2);
+        ctx.fillRect(forward, -2, 5, 2);
+        ctx.drawImage(hiker, -8, -20 + bob);
+        ctx.restore();
+    }
+
+    function drawSparkles(ctx, run, motion) {
         if (!motion) return;
+        const dotCount = 6;
         for (const { x, y, expires, file } of run.particles) {
             const life = Math.max(0, (expires - run.time) / .46);
+            const spread = 2 + (1 - life) * 13;
             ctx.globalAlpha = life;
-            label(ctx, file ? copy.file : "+1", x, y - 28 - (1 - life) * 17, "#314f3c", 13);
+            ctx.fillStyle = file ? "#f7c55f" : "#fff7bc";
+            for (let i = 0; i < dotCount; i++) {
+                const angle = i / dotCount * Math.PI * 2;
+                ctx.fillRect(px(x) + Math.round(Math.cos(angle) * spread),
+                    px(y) + Math.round(Math.sin(angle) * spread), 2, 2);
+            }
         }
         ctx.globalAlpha = 1;
     }
 
-    return (ctx, run, art, copy, motion) => {
+    return (ctx, run, copy, motion) => {
         const width = ctx.canvas.width;
-        const camera = Math.min(Math.max(run.player.x - width * .34, 0), run.level.length - width);
-        const to = camera + width;
-
-        drawBackdrop(ctx, width, run, art.get(run.level.id), camera, motion);
+        const camera = Math.max(0, Math.min(px(run.player.x) - Math.round(width * .34), px(run.level.length) - width));
+        const right = camera + width;
+        const theme = themes[run.level.id];
+        drawBackdrop(ctx, width, run, theme, camera, motion);
         ctx.save();
         ctx.translate(-camera, 0);
-        drawTerrain(ctx, run, camera, to, art, motion);
+        drawTerrain(ctx, run, camera, right, theme, motion);
 
-        const cairn = art.get("cairn");
-        const checkpoint = run.level.checkpoint;
-        const exit = run.level.length - 102;
-        if (checkpoint >= camera - 85 && checkpoint <= to + 85) {
-            drawMarker(ctx, cairn, checkpoint, run.checkpoint ? copy.reached : copy.flag);
+        const checkpoint = px(run.level.checkpoint);
+        const exit = px(run.level.length - 78);
+        if (checkpoint + 28 >= camera && checkpoint - 28 <= right) {
+            drawMarker(ctx, checkpoint, run.checkpoint ? copy.reached : copy.flag, false);
         }
-        if (exit <= to + 90 && exit >= camera - 90) {
+        if (exit + 32 >= camera && exit - 32 <= right) {
             const open = run.collected.size === run.level.pickups.length;
-            drawMarker(ctx, cairn, exit + 24, open ? copy.exit : copy.gather, true);
+            drawMarker(ctx, exit, open ? copy.exit : copy.gather, true);
         }
-
         for (const pickup of run.level.pickups) {
             const [id, x] = pickup;
-            if (!run.collected.has(id) && x >= camera - 55 && x <= to + 55) drawPickup(ctx, pickup, run, art, copy);
+            if (!run.collected.has(id) && px(x) >= camera - 19 && px(x) <= right + 19) {
+                drawPickup(ctx, pickup, run.time, copy, motion);
+            }
         }
         for (const bug of run.bugs) {
-            if (bug.x >= camera - 48 && bug.x <= to + 48) drawBeetle(ctx, art.get("beetle"), bug, run.time, motion);
+            if (px(bug.x) >= camera - 16 && px(bug.x) <= right + 16) {
+                drawBeetle(ctx, bug, run.time, motion);
+            }
         }
-        drawHiker(ctx, art.get("hiker"), run.player, run.time, motion);
-        drawPickupNotes(ctx, run, copy, motion);
+        drawHiker(ctx, run.player, run.time, motion);
+        drawSparkles(ctx, run, motion);
         ctx.restore();
     };
 })();

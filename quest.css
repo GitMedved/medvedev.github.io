@@ -1,6 +1,6 @@
 :root {
     --ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --display: Georgia, "Times New Roman", serif;
+    --display: ui-rounded, "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
     --line: #d6dfd1;
     --quiet: #51695a;
     --focus: #3e765d;
@@ -44,8 +44,19 @@ button:disabled { cursor: default; }
 .wordmark-icon {
     width: 2rem;
     aspect-ratio: 1;
-    border-radius: 50%;
-    background: #e6efdf url("assets/img/trail-leaf.webp") center / 68% auto no-repeat;
+    display: grid;
+    place-items: center;
+    border: 1px solid #c3d8ad;
+    border-radius: .48rem;
+    background: #ecf4d9;
+}
+
+.wordmark-icon::before {
+    content: "";
+    width: 17px;
+    height: 17px;
+    background: #579b4e;
+    clip-path: polygon(0 87%, 13% 87%, 13% 67%, 24% 67%, 24% 46%, 39% 46%, 39% 29%, 58% 29%, 58% 15%, 77% 15%, 77% 0, 100% 0, 100% 38%, 87% 38%, 87% 57%, 66% 57%, 66% 75%, 43% 75%, 43% 87%, 22% 87%, 22% 100%, 0 100%);
 }
 
 .view-nav, .language-nav { display: flex; align-items: center; gap: .25rem; }
@@ -77,8 +88,9 @@ button:disabled { cursor: default; }
 
 .quest-heading h1 {
     color: var(--text);
-    font: 500 clamp(3.35rem, 6.5vw, 5.85rem)/.98 var(--display);
+    font: 850 clamp(3.35rem, 6.5vw, 5.85rem)/.98 var(--display);
     letter-spacing: -.055em;
+    text-shadow: 2px 3px #d6e8c9;
 }
 .quest-heading h1 span { color: var(--accent); }
 .quest-heading p { color: var(--muted); font-size: clamp(.95rem, 2vw, 1.1rem); margin-top: .65rem; }
@@ -114,7 +126,7 @@ button:disabled { cursor: default; }
     border: 1px solid var(--line);
     border-radius: .85rem;
     background: var(--panel);
-    box-shadow: 0 20px 70px #324d3721;
+    box-shadow: 0 6px 0 #cddac34f, 0 18px 46px #43623b12;
 }
 
 .game-window { overflow: hidden; }
@@ -136,7 +148,9 @@ button:disabled { cursor: default; }
     font: 750 .78rem/1.35 var(--ui);
     white-space: nowrap;
 }
-.pause-button {
+.window-actions { display: flex; align-items: center; gap: .35rem; }
+
+.pause-button, .sound-button {
     min-height: 44px;
     padding-inline: .65rem;
     border: 1px solid var(--line);
@@ -146,7 +160,57 @@ button:disabled { cursor: default; }
     font-size: .8rem;
     font-weight: 650;
 }
-.pause-button:hover { border-color: var(--focus); }
+.pause-button:hover, .sound-button:hover { border-color: var(--focus); }
+
+.sound-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .42rem;
+    min-width: 44px;
+    white-space: nowrap;
+}
+
+.sound-button[aria-pressed="false"] {
+    color: #675c4d;
+    background: #f4ede1;
+}
+
+.sound-icon {
+    position: relative;
+    width: 18px;
+    height: 18px;
+}
+
+.sound-icon::before, .sound-icon::after {
+    content: "";
+    position: absolute;
+}
+
+.sound-icon::before {
+    inset: 1px 5px 1px 0;
+    background: currentColor;
+    clip-path: polygon(0 31%, 38% 31%, 88% 0, 100% 0, 100% 100%, 88% 100%, 38% 69%, 0 69%);
+}
+
+.sound-icon::after {
+    inset: 3px 0 3px auto;
+    width: 6px;
+    color: inherit;
+    border: 2px solid currentColor;
+    border-left: 0;
+    border-radius: 0 3px 3px 0;
+}
+
+.sound-button[aria-pressed="false"] .sound-icon::after {
+    inset: 8px -1px auto 5px;
+    width: 15px;
+    height: 2px;
+    border: 0;
+    background: currentColor;
+    box-shadow: 0 -2px #f4ede1, 0 2px #f4ede1;
+    transform: rotate(-48deg);
+}
 
 .stage {
     isolation: isolate;
@@ -155,7 +219,7 @@ button:disabled { cursor: default; }
     aspect-ratio: 16 / 9;
     scroll-margin-top: 7rem;
     border-block: 1px solid var(--line);
-    background: #d7ebef;
+    background: #94d7ff;
 }
 .stage:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 .stage canvas {
@@ -163,6 +227,8 @@ button:disabled { cursor: default; }
     width: 100%;
     height: 100%;
     user-select: none;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
 }
 .stage-overlay {
     position: absolute;
@@ -174,14 +240,14 @@ button:disabled { cursor: default; }
 .start-card {
     width: min(24rem, 75%);
     padding: clamp(.85rem, 2.75vw, 1.65rem);
-    border: 1px solid #d9e2d1;
-    border-radius: .8rem;
-    background: #fffdf5f5;
-    box-shadow: 0 1rem 2.6rem #2a46352b;
+    border: 2px solid #749470;
+    border-radius: .55rem;
+    background: #fffbe8;
+    box-shadow: 4px 5px 0 #43654678;
 }
-.start-card h3 { font: 600 clamp(1.45rem, 3vw, 2.2rem)/1.16 var(--display); letter-spacing: -.03em; }
+.start-card h3 { font: 850 clamp(1.45rem, 3vw, 2.2rem)/1.16 var(--display); letter-spacing: -.03em; }
 .start-card p { margin-block: .45rem .9rem; color: #435c4b; line-height: 1.45; }
-.start-card .quest-button { min-width: 8.5rem; }
+.start-card .quest-button { min-width: 8.5rem; box-shadow: 0 3px #1d4634; }
 
 .control-bar {
     display: flex;
@@ -452,7 +518,8 @@ body:has(.quest-dialog[open]) { overflow: hidden; }
     .window-bar { gap: .42rem; padding-inline: .5rem; }
     .chapter-label { padding-inline: .27rem; font-size: .68rem; }
     .window-bar h2 { font-size: .82rem; overflow-wrap: anywhere; }
-    .pause-button { padding-inline: .4rem; font-size: .74rem; }
+    .pause-button, .sound-button { padding-inline: .38rem; font-size: .74rem; }
+    .sound-button [data-sound-label] { display: none; }
     .control-bar { font-size: .78rem; padding-inline: .64rem; }
     .game-status { flex-basis: 100%; min-height: 2.05rem; }
     .dossier-content .project-preview { aspect-ratio: 2.1; }

@@ -79,6 +79,7 @@ const questWords = {
         viewSection: "Read full section",
         startOver: "Start over", cancel: "Cancel",
         resetDetail: "Start from the first chapter with an empty inventory.",
+        soundOn: "Sound on", soundOff: "Sound off", enableSound: "Enable game sound", disableSound: "Mute game sound",
         exit: "Continue", flag: "Checkpoint", reached: "Checkpoint ✓", gather: "Collect all items",
     },
     ru: {
@@ -104,6 +105,7 @@ const questWords = {
         viewSection: "Открыть раздел",
         startOver: "Начать заново", cancel: "Отмена",
         resetDetail: "Игра начнётся с первой главы, а рюкзак будет пустым.",
+        soundOn: "Звук вкл.", soundOff: "Звук выкл.", enableSound: "Включить звук игры", disableSound: "Выключить звук игры",
         exit: "Дальше", flag: "Контрольная точка", reached: "Контрольная точка ✓", gather: "Соберите все предметы",
     },
 };

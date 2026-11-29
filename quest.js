@@ -15,6 +15,7 @@
     const overlayText = overlay.querySelector("[data-overlay-text]");
     const playButton = game.querySelector("[data-play]");
     const pauseButton = game.querySelector("[data-pause]");
+    const soundButton = game.querySelector("[data-sound]");
     const resetButton = game.querySelector("[data-reset]");
     const status = game.querySelector("[data-status]");
     const chapterID = game.querySelector("[data-chapter-label]");
@@ -33,7 +34,6 @@
     const skillIcons = new Map([...portfolio.querySelectorAll("[data-skill]")].map(
         node => [node.dataset.skill, node.querySelector("img")]
     ));
-    const art = new Map();
     const smallScreen = window.matchMedia("(max-width: 42rem)");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const storageKey = "qa-quest.platformer.v1";
@@ -106,26 +106,25 @@
         status.dataset.notice = kind ?? "";
     }
 
-    function requestArt(id) {
-        if (art.has(id)) return;
-        const image = new Image();
-        image.addEventListener("load", paint);
-        image.src = `assets/img/trail-${id}.webp`;
-        art.set(id, image);
-    }
-
     function paint() {
         if (run && !game.hidden) {
-            drawQuest(context, run, art, copy, !reducedMotion.matches);
+            drawQuest(context, run, copy, !reducedMotion.matches);
         }
     }
 
     function sizeStage() {
-        canvas.width = smallScreen.matches ? questEngine.height * 4 / 3 : questEngine.width;
-        canvas.height = questEngine.height;
-        context.imageSmoothingEnabled = true;
-        context.imageSmoothingQuality = "high";
+        canvas.width = (smallScreen.matches ? questEngine.height * 4 / 3 : questEngine.width) / questPixelSize;
+        canvas.height = questEngine.height / questPixelSize;
+        context.imageSmoothingEnabled = false;
         paint();
+    }
+
+    function renderSound() {
+        soundButton.hidden = !questAudio.available;
+        const enabled = questAudio.isEnabled();
+        soundButton.setAttribute("aria-pressed", String(enabled));
+        soundButton.title = enabled ? copy.disableSound : copy.enableSound;
+        soundButton.querySelector("[data-sound-label]").textContent = enabled ? copy.soundOn : copy.soundOff;
     }
 
     function cardIcon(id) {
@@ -195,7 +194,6 @@
         index = Math.min(progress.completed, questLevels.length - 1);
         const level = questLevels[index];
         run = questEngine.create(level, progress.inventory[index]);
-        requestArt(level.id);
         chapterID.textContent = `${copy.chapter} 0${index + 1} / 0${questLevels.length}`;
         levelName.textContent = copy.chapters[index].title;
         setPhase(progress.completed === questLevels.length ? "done" : "ready");
@@ -237,6 +235,8 @@
             return;
         }
         if (phase === "playing" || dialog.open || game.hidden) return;
+        questAudio.unlock();
+        if (phase === "ready") questAudio.play("start");
         setPhase("playing");
         stage.focus({ preventScroll: true });
         lastTick = performance.now();
@@ -300,6 +300,8 @@
     }
 
     function handleEvent(event) {
+        const sound = event.kind === "pickup" && event.id === "file" ? "file" : event.kind;
+        questAudio.play(sound);
         switch (event.kind) {
             case "pickup":
                 progress.inventory[index] = [...run.collected];
@@ -374,6 +376,11 @@
 
     playButton.addEventListener("click", play);
     pauseButton.addEventListener("click", () => pause(true));
+    soundButton.addEventListener("click", () => {
+        questAudio.toggle();
+        renderSound();
+        if (phase === "playing") stage.focus({ preventScroll: true });
+    });
     resetButton.addEventListener("click", confirmReset);
     canvas.addEventListener("pointerdown", () => {
         if (phase === "playing") stage.focus({ preventScroll: true });
@@ -437,7 +444,7 @@
     smallScreen.addEventListener("change", sizeStage);
     reducedMotion.addEventListener("change", paint);
 
-    ["ground", "water", "rock", "cairn", "beetle", "flowers", "leaf", "notebook", "hiker"].forEach(requestArt);
+    renderSound();
     sizeStage();
     loadChapter();
     syncView();

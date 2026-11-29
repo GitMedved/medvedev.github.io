@@ -47,7 +47,7 @@ const questEngine = (() => {
         }
     }
 
-    function movePlayer(run, input, dt) {
+    function movePlayer(run, input, dt, events) {
         const player = run.player;
         player.immunity = Math.max(0, player.immunity - dt);
         player.grace = player.grounded ? .1 : Math.max(0, player.grace - dt);
@@ -63,6 +63,7 @@ const questEngine = (() => {
             player.vy = -jumpSpeed;
             player.grace = 0;
             player.buffer = 0;
+            events.push({ kind: "jump" });
         }
         if (!input.hold && player.vy < -265) player.vy = -265;
         const oldBottom = player.y + playerHeight;
@@ -145,7 +146,7 @@ const questEngine = (() => {
         for (let frame = 0; frame < steps && !run.finished; frame++) {
             run.time += dt;
             moveBugs(run);
-            movePlayer(run, control, dt);
+            movePlayer(run, control, dt, events);
             if (control.jump) control = { ...control, jump: false };
             const fell = run.player.y > height + 35;
             if (fell || hitsBug(run)) {

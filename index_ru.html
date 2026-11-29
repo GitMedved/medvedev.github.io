@@ -10,6 +10,7 @@
     <script src="quest-levels.js" defer></script>
     <script src="quest-engine.js" defer></script>
     <script src="quest-render.js" defer></script>
+    <script src="quest-audio.js" defer></script>
     <script src="quest.js" defer></script>
 </head>
 <body>
@@ -49,10 +50,16 @@
                         <div class="window-bar">
                             <p class="chapter-label" data-chapter-label>Глава 01 / 03</p>
                             <h2 id="chapter-title" data-level-name>Луговая тропа</h2>
-                            <button class="pause-button" data-pause type="button" hidden>Пауза</button>
+                            <div class="window-actions">
+                                <button class="pause-button" data-pause type="button" hidden>Пауза</button>
+                                <button class="sound-button" data-sound type="button" aria-label="Звук игры" aria-pressed="true" hidden>
+                                    <span class="sound-icon" aria-hidden="true"></span>
+                                    <span data-sound-label>Звук вкл.</span>
+                                </button>
+                            </div>
                         </div>
                         <div class="stage" data-stage tabindex="0" role="region" aria-label="Игровое поле" aria-describedby="control-hint">
-                            <canvas data-canvas width="960" height="540" aria-hidden="true"></canvas>
+                            <canvas data-canvas width="320" height="180" aria-hidden="true"></canvas>
                             <div class="stage-overlay" data-overlay>
                                 <div class="start-card">
                                     <h3 data-overlay-title>Луговая тропа</h3>
