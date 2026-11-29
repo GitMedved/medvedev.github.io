@@ -110,20 +110,21 @@
         if (art.has(id)) return;
         const image = new Image();
         image.addEventListener("load", paint);
-        image.src = `assets/img/quest-${id}-side.webp`;
+        image.src = `assets/img/trail-${id}.webp`;
         art.set(id, image);
     }
 
     function paint() {
         if (run && !game.hidden) {
-            drawQuest(context, run, art.get(run.level.id), skillIcons, copy, !reducedMotion.matches);
+            drawQuest(context, run, art, copy, !reducedMotion.matches);
         }
     }
 
     function sizeStage() {
         canvas.width = smallScreen.matches ? questEngine.height * 4 / 3 : questEngine.width;
         canvas.height = questEngine.height;
-        context.imageSmoothingEnabled = false;
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = "high";
         paint();
     }
 
@@ -195,7 +196,6 @@
         const level = questLevels[index];
         run = questEngine.create(level, progress.inventory[index]);
         requestArt(level.id);
-        game.style.setProperty("--chapter-accent", level.palette.accent);
         chapterID.textContent = `${copy.chapter} 0${index + 1} / 0${questLevels.length}`;
         levelName.textContent = copy.chapters[index].title;
         setPhase(progress.completed === questLevels.length ? "done" : "ready");
@@ -437,6 +437,7 @@
     smallScreen.addEventListener("change", sizeStage);
     reducedMotion.addEventListener("change", paint);
 
+    ["ground", "water", "rock", "cairn", "beetle", "flowers", "leaf", "notebook", "hiker"].forEach(requestArt);
     sizeStage();
     loadChapter();
     syncView();

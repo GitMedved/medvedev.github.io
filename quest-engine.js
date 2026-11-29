@@ -6,8 +6,8 @@ const questEngine = (() => {
     const groundY = 454;
     const playerWidth = 34;
     const playerHeight = 44;
-    const bugWidth = 40;
-    const bugHeight = 26;
+    const bugWidth = 35;
+    const bugHeight = 18;
     const spawnX = 65;
     const topSpeed = 292;
     const gravity = 1750;

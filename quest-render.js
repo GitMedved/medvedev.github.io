@@ -1,274 +1,258 @@
 const drawQuest = (() => {
     "use strict";
 
-    const { height, groundY, playerWidth, bugWidth, bugHeight } = questEngine;
+    const { height, groundY, playerWidth, playerHeight, bugWidth } = questEngine;
+    const tileWidth = 340;
+
+    function ready(image) {
+        return image?.complete && image.naturalWidth;
+    }
 
     function drawBackdrop(ctx, width, run, image, camera, motion) {
-        const sky = ctx.createLinearGradient(0, 0, 0, height);
-        sky.addColorStop(0, run.level.palette.sky);
-        sky.addColorStop(1, "#0a101d");
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, width, height);
-
-        if (image?.complete && image.naturalWidth) {
-            const parallax = motion ? camera / (run.level.length - width) : .4;
-            const scaledWidth = height * image.naturalWidth / image.naturalHeight * 1.12;
-            const artWidth = Math.max(width * 1.1, scaledWidth);
-            const artHeight = artWidth * image.naturalHeight / image.naturalWidth;
-            ctx.drawImage(image, -(artWidth - width) * parallax, (height - artHeight) * .45, artWidth, artHeight);
+        if (!ready(image)) {
+            const sky = ctx.createLinearGradient(0, 0, 0, height);
+            sky.addColorStop(0, "#a9d5f2");
+            sky.addColorStop(.62, "#edf3e7");
+            sky.addColorStop(1, "#b7cb94");
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, width, height);
+            return;
         }
 
-        const tint = ctx.createLinearGradient(0, 96, 0, height);
-        tint.addColorStop(0, "#0b12241a");
-        tint.addColorStop(.59, "#0b11255e");
-        tint.addColorStop(1, "#090e1bdd");
-        ctx.fillStyle = tint;
-        ctx.fillRect(0, 0, width, height);
+        const ratio = image.naturalWidth / image.naturalHeight;
+        const artWidth = Math.max(width * 1.12, height * ratio);
+        const artHeight = artWidth / ratio;
+        const drift = motion ? camera / (run.level.length - width) : .5;
+        const parallax = width < 800 ? .15 + drift * .7 : drift;
+        ctx.drawImage(image, -(artWidth - width) * parallax, (height - artHeight) * .54, artWidth, artHeight);
     }
 
-    function drawTerrain(ctx, level, from, to) {
-        const { palette } = level;
+    function contactShadow(ctx, x, y, width, opacity = .25) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, .23);
+        const radius = width / 2;
+        const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+        shade.addColorStop(0, `rgba(35, 34, 20, ${opacity})`);
+        shade.addColorStop(1, "rgba(35, 34, 20, 0)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(-radius, -radius, width, width);
+        ctx.restore();
+    }
+
+    function drawObject(ctx, image, x, feet, maxWidth, maxHeight, facing = 1, tilt = 0) {
+        if (!ready(image)) return;
+        const scale = Math.min(maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        ctx.save();
+        ctx.translate(x, feet);
+        ctx.scale(facing, 1);
+        if (tilt) ctx.rotate(tilt);
+        ctx.drawImage(image, -width / 2, -height, width, height);
+        ctx.restore();
+    }
+
+    function drawStream(ctx, x, end, image, time) {
+        const y = groundY + 51;
+        const span = end - x;
+        if (!ready(image)) {
+            const gradient = ctx.createLinearGradient(0, y, 0, height);
+            gradient.addColorStop(0, "#adcac3");
+            gradient.addColorStop(1, "#597c69");
+            ctx.fillStyle = gradient;
+            ctx.fillRect(x - 6, y, span + 12, height - y);
+            return;
+        }
+
+        const drift = Math.sin(time * .9) * 6;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - 6, y, span + 12, height - y);
+        ctx.clip();
+        ctx.drawImage(image, x - 16 + drift, y, span + 32, height - y + 2);
+        ctx.restore();
+    }
+
+    function drawEarth(ctx, start, end, from, to, image, flowers, length) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(start, groundY - 10);
+        ctx.lineTo(end, groundY - 10);
+        ctx.lineTo(end, groundY + 2);
+        ctx.lineTo(end === length ? end : end - 4, groundY + 29);
+        ctx.lineTo(end, height);
+        ctx.lineTo(start, height);
+        ctx.lineTo(start ? start + 5 : start, groundY + 40);
+        ctx.lineTo(start, groundY + 3);
+        ctx.closePath();
+        ctx.clip();
+
+        ctx.fillStyle = "#8b7152";
+        ctx.fillRect(start, groundY + 1, end - start, height - groundY);
+        if (ready(image)) {
+            const first = Math.floor(Math.max(from, start) / tileWidth);
+            const last = Math.floor(Math.min(to, end) / tileWidth);
+            for (let tile = first; tile <= last; tile++) {
+                ctx.save();
+                ctx.translate(tile * tileWidth, groundY - 10);
+                if (tile % 2) {
+                    ctx.translate(tileWidth, 0);
+                    ctx.scale(-1, 1);
+                }
+                ctx.drawImage(image, 0, 0, tileWidth, height - groundY + 10);
+                ctx.restore();
+            }
+        } else {
+            ctx.fillStyle = "#6a8b42";
+            ctx.fillRect(start, groundY - 3, end - start, 10);
+        }
+        ctx.restore();
+
+        const stride = 143;
+        const firstPatch = Math.max(0, Math.floor((from - start) / stride));
+        for (let index = firstPatch; ; index++) {
+            const x = start + 112 + index * stride + Math.sin(index * 4.8) * 24;
+            if (x > Math.min(end - 24, to + 45)) break;
+            drawObject(ctx, flowers, x, groundY + 4, 55 + 9 * (index % 3), 18, index % 2 ? -1 : 1);
+        }
+    }
+
+    function drawTerrain(ctx, run, from, to, art, motion) {
+        const { level } = run;
+        level.ground.forEach(([start, end], index) => {
+            const next = level.ground[index + 1]?.[0];
+            if (next && next > from && end < to) drawStream(ctx, end, next, art.get("water"), motion ? run.time : 0);
+        });
+
+        const rock = art.get("rock");
+        for (const [x, y, size] of level.ledges) {
+            if (x + size < from || x > to || !ready(rock)) continue;
+            contactShadow(ctx, x + size * .52, groundY, size * .97, .35);
+            ctx.save();
+            ctx.translate(x, y - 4);
+            if (x % 2) {
+                ctx.translate(size, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(rock, 0, 0, size, groundY - y + 8);
+            ctx.restore();
+        }
+
         for (const [start, end] of level.ground) {
             if (end < from || start > to) continue;
-            ctx.fillStyle = palette.shade;
-            ctx.fillRect(start, groundY, end - start, height - groundY);
-            ctx.fillStyle = palette.panel;
-            ctx.fillRect(start, groundY + 8, end - start, 32);
-            ctx.fillStyle = palette.rim;
-            ctx.fillRect(start, groundY + 3, end - start, 6);
-            ctx.fillStyle = palette.accent;
-            ctx.fillRect(start, groundY, end - start, 3);
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(start, groundY, end - start, height - groundY);
-            ctx.clip();
-            const firstPanel = start + Math.max(0, Math.floor((from - start) / 62)) * 62;
-            const lastPanel = Math.min(end, to + 62);
-            for (let x = firstPanel; x <= lastPanel; x += 62) {
-                ctx.fillStyle = "#0a111c";
-                ctx.fillRect(x, groundY + 9, 3, 47);
-                ctx.fillStyle = "#6e8d9c6b";
-                ctx.fillRect(x + 7, groundY + 15, 4, 4);
-                ctx.fillRect(x + 52, groundY + 31, 4, 4);
-                ctx.fillStyle = "#10202bc2";
-                ctx.fillRect(x + 20, groundY + 23, 22, 3);
-                ctx.fillRect(x + 17, groundY + 28, 28, 3);
-            }
-            ctx.restore();
-            ctx.fillStyle = "#f3a66f";
-            if (start !== 0) ctx.fillRect(start, groundY + 4, 4, 23);
-            if (end !== level.length) ctx.fillRect(end - 4, groundY + 4, 4, 23);
-        }
-
-        for (const [x, y, length] of level.ledges) {
-            if (x + length < from || x > to) continue;
-            ctx.fillStyle = "#0b1422";
-            ctx.fillRect(x + 5, y + 17, length - 10, 7);
-            ctx.fillStyle = palette.panel;
-            ctx.fillRect(x, y, length, 18);
-            ctx.fillStyle = palette.rim;
-            ctx.fillRect(x, y + 3, length, 6);
-            ctx.fillStyle = palette.accent;
-            ctx.fillRect(x, y, length, 3);
-            for (let joint = x + 12; joint < x + length - 5; joint += 24) {
-                ctx.fillStyle = "#c4cce774";
-                ctx.fillRect(joint, y + 12, 4, 3);
-            }
+            drawEarth(ctx, start, end, from, to, art.get("ground"), art.get("flowers"), level.length);
         }
     }
 
-    function pixelText(ctx, text, x, y, color, size = 16) {
-        ctx.font = `700 ${size}px ui-monospace, monospace`;
+    function label(ctx, text, x, y, accent = "#263a2d", size = 14) {
+        ctx.save();
+        ctx.font = `650 ${size}px system-ui, sans-serif`;
         ctx.textAlign = "center";
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#0a1322";
-        ctx.strokeText(text, x, y);
-        ctx.fillStyle = color;
+        ctx.textBaseline = "middle";
+        const width = ctx.measureText(text).width + 16;
+        const height = size + 9;
+        ctx.fillStyle = "rgba(255, 253, 243, .96)";
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+            ctx.roundRect(x - width / 2, y - height / 2, width, height, 7);
+        } else {
+            ctx.rect(x - width / 2, y - height / 2, width, height);
+        }
+        ctx.fill();
+        ctx.fillStyle = accent;
         ctx.fillText(text, x, y);
-    }
-
-    function drawCheckpoint(ctx, run, copy) {
-        const x = run.level.checkpoint;
-        const color = run.checkpoint ? "#a4ffd0" : "#82a8ce";
-        ctx.fillStyle = "#0c1726";
-        ctx.fillRect(x - 7, groundY - 80, 17, 80);
-        ctx.fillStyle = "#43506d";
-        ctx.fillRect(x - 3, groundY - 75, 7, 71);
-        ctx.fillStyle = color;
-        ctx.fillRect(x - 5, groundY - 78, 11, 7);
-        ctx.fillRect(x, groundY - 71, 31, 19);
-        ctx.fillStyle = "#1c3246";
-        ctx.fillRect(x + 22, groundY - 60, 9, 8);
-        ctx.fillStyle = "#3f5c6d";
-        ctx.fillRect(x - 13, groundY - 6, 28, 6);
-        pixelText(ctx, copy.flag, x + 6, groundY - 88, color, 13);
-    }
-
-    function drawExit(ctx, run, copy) {
-        const x = run.level.length - 102;
-        const open = run.collected.size === run.level.pickups.length;
-        const color = open ? "#a9ffce" : "#f3ac83";
-        const top = groundY - 94;
-        ctx.fillStyle = "#070e19";
-        ctx.fillRect(x - 12, top - 5, 81, 99);
-        ctx.fillStyle = "#46536c";
-        ctx.fillRect(x - 7, top, 71, 94);
-        ctx.fillStyle = color;
-        ctx.fillRect(x - 1, top + 8, 59, 86);
-        ctx.fillStyle = open ? "#2c625d" : "#233047";
-        ctx.fillRect(x + 3, top + 12, 51, 82);
-        ctx.fillStyle = open ? "#142d38" : "#151f34";
-        ctx.fillRect(x + 7, top + 17, 43, 72);
-        ctx.fillStyle = color;
-        if (open) {
-            ctx.fillRect(x + 20, top + 53, 17, 4);
-            ctx.fillRect(x + 32, top + 47, 5, 16);
-        } else {
-            ctx.fillRect(x + 20, top + 50, 17, 14);
-            ctx.fillRect(x + 23, top + 44, 11, 8);
-            ctx.fillStyle = "#253046";
-            ctx.fillRect(x + 26, top + 47, 5, 5);
-        }
-        pixelText(ctx, copy.exit, x + 28, top - 13, color);
-    }
-
-    function drawRobot(ctx, player, time, motion) {
-        const walking = motion && player.grounded && Math.abs(player.vx) > 32;
-        const stride = walking ? Math.round(Math.sin(time * 26) * 5) : 0;
-        ctx.save();
-        ctx.translate(Math.round(player.x) + playerWidth / 2, Math.round(player.y));
-        ctx.scale(player.facing, 1);
-        if (player.immunity > 0) {
-            ctx.globalAlpha = .82;
-            ctx.fillStyle = "#b5f3f335";
-            ctx.fillRect(-23, -9, 46, 61);
-        }
-
-        ctx.fillStyle = "#091425";
-        ctx.fillRect(-20, 7, 40, 21);
-        ctx.fillRect(-16, 2, 32, 31);
-        ctx.fillRect(-15, 28, 30, 12);
-        ctx.fillRect(-12, 37, 12, 7 + stride);
-        ctx.fillRect(5, 37, 12, 7 - stride);
-        ctx.fillStyle = "#698b9c";
-        ctx.fillRect(-11, 36, 8, 6 + stride);
-        ctx.fillRect(6, 36, 8, 6 - stride);
-        ctx.fillStyle = "#c8ffed";
-        ctx.fillRect(-17, 12, 35, 12);
-        ctx.fillRect(-13, 5, 27, 23);
-        ctx.fillStyle = "#7cb9ae";
-        ctx.fillRect(-12, 23, 25, 11);
-        ctx.fillStyle = "#244457";
-        ctx.fillRect(-9, 10, 24, 13);
-        ctx.fillStyle = "#89ffdf";
-        ctx.fillRect(3, 13, 9, 5);
-        ctx.fillStyle = "#effff1";
-        ctx.fillRect(7, 13, 5, 2);
-        ctx.fillRect(1, 2, 8, 3);
-        ctx.fillStyle = "#f6c37c";
-        ctx.fillRect(-20, 25, 8, 12);
-        ctx.fillRect(-7, 35, 13, 4);
-        ctx.fillStyle = "#f8e2b1";
-        ctx.fillRect(-6, -3, 3, 7);
-        ctx.fillRect(-8, -6, 7, 3);
         ctx.restore();
     }
 
-    function drawBug(ctx, bug, time, motion) {
-        const stride = motion ? Math.round(Math.sin(time * 28 + bug.offset) * 4) : 0;
-        ctx.save();
-        ctx.translate(Math.round(bug.x) + bugWidth / 2, groundY - bugHeight);
-        ctx.scale(bug.facing, 1);
-        ctx.fillStyle = "#18172a";
-        ctx.fillRect(-20, 7, 40, 17);
-        ctx.fillRect(-15, 3, 29, 25);
-        ctx.fillStyle = "#a64468";
-        ctx.fillRect(-17, 10, 35, 13);
-        ctx.fillRect(-13, 5, 25, 18);
-        ctx.fillStyle = "#ff8a9b";
-        ctx.fillRect(-12, 7, 20, 5);
-        ctx.fillRect(-10, 13, 5, 4);
-        ctx.fillRect(-17, 21, 7, 5 + stride);
-        ctx.fillRect(-4, 21, 7, 5 - stride);
-        ctx.fillRect(9, 21, 7, 5 + stride);
-        ctx.fillStyle = "#f7ccac";
-        ctx.fillRect(9, 13, 5, 4);
-        ctx.fillRect(14, 3, 3, 8);
-        ctx.fillRect(17, 0, 5, 3);
-        ctx.restore();
+    function drawMarker(ctx, cairn, x, text, large = false) {
+        const width = large ? 68 : 48;
+        const height = large ? 70 : 47;
+        contactShadow(ctx, x, groundY, width * 1.1);
+        drawObject(ctx, cairn, x, groundY + 1, width, height, large ? -1 : 1);
+        label(ctx, text, x, groundY - height - 13);
     }
 
-    function drawPickup(ctx, item, image, time, motion, copy) {
+    function drawPickup(ctx, item, run, art, copy) {
         const [id, x, y] = item;
-        const file = id === "file";
-        const bop = motion ? Math.round(Math.sin(time * 4 + x / 130) * 4) : 0;
-        const color = file ? "#ffdb9c" : "#b4ffdf";
+        const isFile = id === "file";
+        const image = art.get(isFile ? "notebook" : "leaf");
+        const surface = run.solids.reduce((nearest, solid) => {
+            return solid.x <= x && solid.end >= x && solid.y >= y ? Math.min(nearest, solid.y) : nearest;
+        }, groundY);
+
+        contactShadow(ctx, x, surface, 33);
+        drawObject(ctx, image, x, surface + 1, isFile ? 42 : 33, isFile ? 37 : 30);
+        label(ctx, isFile ? copy.file : questSkillNames[id], x, y - 10, isFile ? "#64492f" : "#304e38");
+    }
+
+    function drawBeetle(ctx, image, bug, time, motion) {
+        const x = bug.x + bugWidth / 2;
+        const gait = motion ? Math.sin(time * 19 + bug.offset) * .04 : 0;
+        contactShadow(ctx, x, groundY + 1, bugWidth * 1.22, .33);
+        drawObject(ctx, image, x, groundY + 1, bugWidth + 4, 21, bug.facing, gait);
+    }
+
+    function drawHiker(ctx, image, player, time, motion) {
+        const x = player.x + playerWidth / 2;
+        const feet = player.y + playerHeight;
+        if (player.grounded) contactShadow(ctx, x + 2, feet, 41, .34);
+        if (!ready(image)) return;
+
+        const frameWidth = image.naturalWidth / 3;
+        const frameHeight = image.naturalHeight / 2;
+        const walking = motion && Math.abs(player.vx) > 25;
+        const frame = !player.grounded ? 5 : walking ? 1 + Math.floor(time * 8.5) % 4 : 0;
+        const size = 62;
+        const width = size * frameWidth / frameHeight;
         ctx.save();
-        ctx.translate(x, y + bop);
-        ctx.fillStyle = file ? "#ffd38e39" : "#93ffe135";
-        ctx.fillRect(-20, -20, 40, 40);
-        ctx.fillStyle = "#111b2c";
-        ctx.fillRect(-17, -17, 34, 34);
-        ctx.fillStyle = color;
-        ctx.fillRect(-15, -15, 30, 30);
-        ctx.fillStyle = "#f5fff9";
-        ctx.fillRect(-12, -12, 24, 24);
-        if (file) {
-            ctx.fillStyle = "#ad673e";
-            ctx.fillRect(-8, -8, 15, 17);
-            ctx.fillStyle = "#ffe3b0";
-            ctx.fillRect(-5, -5, 9, 2);
-            ctx.fillRect(-5, 0, 9, 2);
-            ctx.fillRect(-5, 5, 6, 2);
-        } else if (image?.complete && image.naturalWidth) {
-            ctx.drawImage(image, -10, -10, 20, 20);
-        } else {
-            ctx.fillStyle = "#32594b";
-            ctx.fillRect(-5, -5, 10, 10);
-        }
-        pixelText(ctx, file ? copy.file : questSkillNames[id], 0, 34, color, 15);
+        ctx.translate(x, feet + 1);
+        ctx.scale(player.facing, 1);
+        ctx.drawImage(image, frame % 3 * frameWidth, Math.floor(frame / 3) * frameHeight,
+            frameWidth, frameHeight, -width / 2, -size, width, size);
         ctx.restore();
     }
 
-    function drawParticles(ctx, run, motion) {
+    function drawPickupNotes(ctx, run, copy, motion) {
         if (!motion) return;
         for (const { x, y, expires, file } of run.particles) {
             const life = Math.max(0, (expires - run.time) / .46);
-            const distance = 13 + (1 - life) * 42;
             ctx.globalAlpha = life;
-            ctx.fillStyle = file ? "#ffdb9c" : "#bcffe3";
-            for (let dot = 0; dot < 9; dot++) {
-                const angle = dot * Math.PI * 2 / 9;
-                ctx.fillRect(Math.round(x + Math.cos(angle) * distance), Math.round(y + Math.sin(angle) * distance), 5, 5);
-            }
+            label(ctx, file ? copy.file : "+1", x, y - 28 - (1 - life) * 17, "#314f3c", 13);
         }
         ctx.globalAlpha = 1;
     }
 
-    return (ctx, run, image, icons, copy, motion) => {
+    return (ctx, run, art, copy, motion) => {
         const width = ctx.canvas.width;
-        const camera = Math.round(Math.min(Math.max(run.player.x - width * .34, 0), run.level.length - width));
+        const camera = Math.min(Math.max(run.player.x - width * .34, 0), run.level.length - width);
         const to = camera + width;
 
-        drawBackdrop(ctx, width, run, image, camera, motion);
+        drawBackdrop(ctx, width, run, art.get(run.level.id), camera, motion);
         ctx.save();
         ctx.translate(-camera, 0);
-        drawTerrain(ctx, run.level, camera, to);
-        if (run.level.checkpoint >= camera - 70 && run.level.checkpoint <= to + 70) drawCheckpoint(ctx, run, copy);
-        if (to >= run.level.length - 210) drawExit(ctx, run, copy);
+        drawTerrain(ctx, run, camera, to, art, motion);
+
+        const cairn = art.get("cairn");
+        const checkpoint = run.level.checkpoint;
+        const exit = run.level.length - 102;
+        if (checkpoint >= camera - 85 && checkpoint <= to + 85) {
+            drawMarker(ctx, cairn, checkpoint, run.checkpoint ? copy.reached : copy.flag);
+        }
+        if (exit <= to + 90 && exit >= camera - 90) {
+            const open = run.collected.size === run.level.pickups.length;
+            drawMarker(ctx, cairn, exit + 24, open ? copy.exit : copy.gather, true);
+        }
 
         for (const pickup of run.level.pickups) {
             const [id, x] = pickup;
-            if (!run.collected.has(id) && x >= camera - 60 && x <= to + 60) {
-                drawPickup(ctx, pickup, icons.get(id), run.time, motion, copy);
-            }
+            if (!run.collected.has(id) && x >= camera - 55 && x <= to + 55) drawPickup(ctx, pickup, run, art, copy);
         }
         for (const bug of run.bugs) {
-            if (bug.x >= camera - 48 && bug.x <= to + 48) drawBug(ctx, bug, run.time, motion);
+            if (bug.x >= camera - 48 && bug.x <= to + 48) drawBeetle(ctx, art.get("beetle"), bug, run.time, motion);
         }
-        drawRobot(ctx, run.player, run.time, motion);
-        drawParticles(ctx, run, motion);
+        drawHiker(ctx, art.get("hiker"), run.player, run.time, motion);
+        drawPickupNotes(ctx, run, copy, motion);
         ctx.restore();
     };
 })();
