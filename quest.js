@@ -197,7 +197,7 @@
         chapterID.textContent = `${copy.chapter} 0${index + 1} / 0${questLevels.length}`;
         levelName.textContent = copy.chapters[index].title;
         setPhase(progress.completed === questLevels.length ? "done" : "ready");
-        speak(progress.completed === questLevels.length ? copy.completion : copy.stageHint);
+        speak(progress.completed === questLevels.length ? copy.completion : copy.stageHints[index]);
         renderChapters();
         renderInventory();
         paint();
@@ -314,6 +314,8 @@
                 break;
             case "bug":
             case "fall":
+            case "stomp":
+            case "spring":
                 speak(copy[event.kind], event.kind);
                 break;
             case "missing":

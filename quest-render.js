@@ -3,7 +3,7 @@ const questPixelSize = 3;
 const drawQuest = (() => {
     "use strict";
 
-    const { height, groundY, playerWidth, playerHeight, bugWidth } = questEngine;
+    const { height, groundY, playerWidth, playerHeight, bugWidth, particleDuration } = questEngine;
     const px = value => Math.round(value / questPixelSize);
     const base = px(groundY);
     const screenHeight = px(height);
@@ -90,17 +90,34 @@ const drawQuest = (() => {
         ".ooooooooooo..",
     ], { o: "#543b45", a: "#a65b69", A: "#e5917c", s: "#fdc189", e: "#fff7d9" });
 
-    const leaf = sprite([
-        "......ooo...",
-        "....oogggo..",
-        "...oggGggo..",
-        "..oggGGgo...",
-        ".ogGgGgoo...",
-        ".oggGoo.....",
-        ".oGoo.......",
-        ".oo.........",
-        "o...........",
-    ], { o: "#34784b", g: "#71cc64", G: "#d5f382" });
+    const coin = sprite([
+        "...ooooo...",
+        "..oLLLllo..",
+        ".oLggggllo.",
+        "oLggSSggllo",
+        "oLgsSSsgllo",
+        "oLggSSggllo",
+        "oLggSSggllo",
+        "oLggSSggllo",
+        "oLggggggllo",
+        "oLlgggglllo",
+        ".olllllllo.",
+        "..ooooooo..",
+    ], { o: "#925323", L: "#fff2a1", l: "#d58925", g: "#f7bf3a", S: "#fffbe2", s: "#ffe375" });
+
+    const mushroom = sprite([
+        "........oooooooo........",
+        ".....oooHHHHrrrrooo.....",
+        "...ooHHHHsspprrrrrroo...",
+        "..oHHsHHHHsppHsHHrrrro..",
+        ".oHHssHHHHHHHssppHrrrro.",
+        "oHHHHHHHHsHHHHsppHrrrsro",
+        "orrrrrrrrrrrrrrrrrrrrrro",
+        ".oooooooooooooooooooooo.",
+        ".......obbbbbbbbo.......",
+        "......obBbbbBbbo........",
+        "......ooooooooo.........",
+    ], { o: "#824d37", H: "#ed8260", r: "#c65b43", s: "#ffdeb1", p: "#fff3ce", B: "#fce6b2", b: "#d9ad77" });
 
     const notebook = sprite([
         "..oooooo...",
@@ -312,6 +329,26 @@ const drawQuest = (() => {
         ctx.fillRect(x + 2, y, width - 4, 1);
     }
 
+    function drawBranch(ctx, x, y, width, theme) {
+        const height = base - y;
+        ctx.fillStyle = "#79533b";
+        ctx.fillRect(x + 5, y + 5, 8, height - 5);
+        ctx.fillRect(x + 32, y + 7, 4, Math.floor(height / 3));
+        ctx.fillRect(x + 16, y + 16, 3, height - 16);
+        ctx.fillStyle = theme.trunk;
+        ctx.fillRect(x + 7, y + 8, 10, height - 8);
+        ctx.fillRect(x + 13, y + 10, 15, 5);
+        ctx.fillRect(x + 17, y + 13, 8, 7);
+        ctx.fillStyle = "#79533b";
+        ctx.fillRect(x, y + 2, width, 6);
+        ctx.fillStyle = "#c79763";
+        ctx.fillRect(x + 2, y + 4, width - 4, 2);
+        ctx.fillStyle = theme.grass;
+        ctx.fillRect(x, y, width, 3);
+        ctx.fillStyle = theme.grassLight;
+        ctx.fillRect(x + 2, y, width - 5, 1);
+    }
+
     function drawTerrain(ctx, run, from, to, theme, motion) {
         run.level.ground.forEach(([start, end], index) => {
             if (px(end) >= from && px(start) <= to) drawEarth(ctx, px(start), px(end), theme);
@@ -320,8 +357,11 @@ const drawQuest = (() => {
                 water(ctx, px(end), px(next) - px(end), theme, motion ? run.time : 0);
             }
         });
-        for (const [x, y, size] of run.level.ledges) {
-            if (px(x + size) >= from && px(x) <= to) drawRock(ctx, px(x), px(y), px(x + size) - px(x), theme);
+        for (const [x, y, size, material] of run.level.ledges) {
+            if (px(x + size) >= from && px(x) <= to) {
+                const drawLedge = material === "branch" ? drawBranch : drawRock;
+                drawLedge(ctx, px(x), px(y), px(x + size) - px(x), theme);
+            }
         }
     }
 
@@ -346,14 +386,56 @@ const drawQuest = (() => {
         label(ctx, text, x, base - height - 5);
     }
 
+    function drawSpring(ctx, spring, run, copy, motion) {
+        const x = px(spring.x);
+        const width = px(spring.end) - x;
+        const top = px(spring.y) + (motion && spring.compressedUntil > run.time ? 2 : 0);
+        ctx.drawImage(mushroom, x, top, width, base - top + 1);
+        label(ctx, copy.springSign, x + Math.floor(width / 2), px(spring.y) - 17, "#764b37");
+    }
+
+    function drawRaft(ctx, raft, time, copy, motion) {
+        const x = px(raft.x);
+        const y = px(raft.y);
+        const width = px(raft.end) - x;
+        const nearBank = px(raft.start) - 2;
+        const farBank = px(raft.destination + raft.width) + 2;
+        ctx.fillStyle = "#86613d";
+        ctx.fillRect(nearBank - 4, base - 9, 3, 9);
+        ctx.fillRect(farBank + 1, base - 9, 3, 9);
+        ctx.fillStyle = "#ba8d57";
+        ctx.fillRect(nearBank - 4, base - 9, 4, 2);
+        ctx.fillRect(farBank, base - 9, 4, 2);
+        label(ctx, copy.raftSign, nearBank - 26, base - 30, "#5e4a32");
+
+        ctx.fillStyle = "#71492f";
+        ctx.fillRect(x, y + 2, width, 5);
+        ctx.fillRect(x + 2, y + 7, width - 4, 2);
+        ctx.fillStyle = "#ac7548";
+        ctx.fillRect(x + 1, y + 4, width - 2, 2);
+        ctx.fillStyle = "#e6bd74";
+        ctx.fillRect(x + 1, y, width - 2, 3);
+        ctx.fillStyle = "#a27249";
+        for (let gap = 5; gap < width - 2; gap += 6) ctx.fillRect(x + gap, y + 1, 1, 4);
+        ctx.fillStyle = "#fff1c6";
+        ctx.fillRect(x + 4, y, 1, 6);
+        ctx.fillRect(x + width - 5, y, 1, 6);
+        const ripple = motion ? Math.floor(time * 8) % 4 : 0;
+        ctx.fillStyle = "#d6f5f8";
+        ctx.fillRect(x + 2 + ripple, y + 9, 5, 1);
+        ctx.fillRect(x + width - 7 - ripple, y + 10, 5, 1);
+    }
+
     function drawPickup(ctx, [id, x, y], time, copy, motion) {
         const file = id === "file";
-        const art = file ? notebook : leaf;
+        const art = file ? notebook : coin;
+        const turn = Math.floor(time * 7 + x / 91) % 6;
+        const width = file || !motion ? art.width : [11, 9, 6, 4, 6, 9][turn];
         const lift = motion ? Math.round(Math.sin(time * 5 + x / 142) * 1.4) : 0;
-        const left = px(x) - Math.floor(art.width / 2);
-        const top = px(y) - 5 + lift;
-        ctx.drawImage(art, left, top);
-        label(ctx, file ? copy.file : questSkillNames[id], px(x), top - 7, file ? "#734c38" : "#305338");
+        const left = px(x) - Math.floor(width / 2);
+        const top = px(y) - Math.floor(art.height / 2) + lift;
+        ctx.drawImage(art, left, top, width, art.height);
+        label(ctx, file ? copy.file : questSkillNames[id], px(x), top - 7, "#734c38");
     }
 
     function drawBeetle(ctx, bug, time, motion) {
@@ -400,11 +482,12 @@ const drawQuest = (() => {
     function drawSparkles(ctx, run, motion) {
         if (!motion) return;
         const dotCount = 6;
-        for (const { x, y, expires, file } of run.particles) {
-            const life = Math.max(0, (expires - run.time) / .46);
+        for (const { x, y, expires, kind } of run.particles) {
+            const life = Math.max(0, (expires - run.time) / particleDuration);
             const spread = 2 + (1 - life) * 13;
             ctx.globalAlpha = life;
-            ctx.fillStyle = file ? "#f7c55f" : "#fff7bc";
+            if (kind === "stomp" && life > .5) ctx.drawImage(beetle, px(x) - 7, base - 3, 14, 3);
+            ctx.fillStyle = kind === "coin" || kind === "stomp" ? "#ffc347" : "#fff9d8";
             for (let i = 0; i < dotCount; i++) {
                 const angle = i / dotCount * Math.PI * 2;
                 ctx.fillRect(px(x) + Math.round(Math.cos(angle) * spread),
@@ -423,6 +506,14 @@ const drawQuest = (() => {
         ctx.save();
         ctx.translate(-camera, 0);
         drawTerrain(ctx, run, camera, right, theme, motion);
+        for (const spring of run.springs) {
+            if (px(spring.end) + 28 >= camera && px(spring.x) - 28 <= right) drawSpring(ctx, spring, run, copy, motion);
+        }
+        for (const raft of run.rafts) {
+            if (px(raft.destination + raft.width) >= camera && px(raft.start) - 50 <= right) {
+                drawRaft(ctx, raft, run.time, copy, motion);
+            }
+        }
 
         const checkpoint = px(run.level.checkpoint);
         const exit = px(run.level.length - 78);

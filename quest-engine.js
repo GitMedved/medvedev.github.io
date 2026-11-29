@@ -12,16 +12,34 @@ const questEngine = (() => {
     const topSpeed = 292;
     const gravity = 1750;
     const jumpSpeed = 635;
+    const stompSpeed = 540;
+    const springSpeed = 835;
+    const particleDuration = .46;
     const pickupRadius = 23;
 
+    function playerAt(x, immunity = 0) {
+        return {
+            x, y: groundY - playerHeight, vx: 0, vy: 0, grounded: true, facing: 1,
+            grace: 0, buffer: 0, immunity, surface: null, canShortenJump: false,
+        };
+    }
+
     function create(level, inventory = []) {
+        const springs = (level.springs ?? []).map(([x, y, width]) => ({
+            x, y, end: x + width, spring: true, compressedUntil: 0,
+        }));
+        const rafts = (level.rafts ?? []).map(raft => ({ ...raft, x: raft.start, end: raft.start + raft.width }));
         return {
             level,
-            player: { x: spawnX, y: groundY - playerHeight, vx: 0, vy: 0, grounded: true, facing: 1, grace: 0, buffer: 0, immunity: 0 },
+            player: playerAt(spawnX),
             solids: [
                 ...level.ground.map(([start, end]) => ({ x: start, end, y: groundY })),
                 ...level.ledges.map(([x, y, size]) => ({ x, end: x + size, y })),
+                ...springs,
+                ...rafts,
             ],
+            springs,
+            rafts,
             bugs: level.bugs.map(([start, end, speed], index) => ({
                 x: start, start, end, speed, offset: index * 19, facing: 1,
             })),
@@ -47,6 +65,26 @@ const questEngine = (() => {
         }
     }
 
+    function moveRafts(run) {
+        for (const raft of run.rafts) {
+            const previousX = raft.x;
+            const progress = (1 - Math.cos(run.time * 2 * Math.PI / raft.period)) / 2;
+            raft.x = raft.start + (raft.destination - raft.start) * progress;
+            raft.end = raft.x + raft.width;
+            if (run.player.surface === raft) run.player.x += raft.x - previousX;
+        }
+    }
+
+    function rebound(player, y, speed) {
+        player.y = y - playerHeight;
+        player.vy = -speed;
+        player.grounded = false;
+        player.surface = null;
+        player.grace = 0;
+        player.buffer = 0;
+        player.canShortenJump = false;
+    }
+
     function movePlayer(run, input, dt, events) {
         const player = run.player;
         player.immunity = Math.max(0, player.immunity - dt);
@@ -60,52 +98,61 @@ const questEngine = (() => {
         player.x = limit(player.x + player.vx * dt, 0, run.level.length - playerWidth);
 
         if (player.buffer && player.grace) {
-            player.vy = -jumpSpeed;
-            player.grace = 0;
-            player.buffer = 0;
+            rebound(player, player.y + playerHeight, jumpSpeed);
+            player.canShortenJump = true;
             events.push({ kind: "jump" });
         }
-        if (!input.hold && player.vy < -265) player.vy = -265;
+        if (player.canShortenJump && !input.hold && player.vy < -265) player.vy = -265;
         const oldBottom = player.y + playerHeight;
         player.vy += gravity * dt;
         player.y += player.vy * dt;
         player.grounded = false;
+        player.surface = null;
 
-        if (player.vy >= 0) {
-            const newBottom = player.y + playerHeight;
-            const surface = run.solids.reduce((highest, plane) => {
-                const crossesTop = oldBottom <= plane.y + .5 && newBottom >= plane.y;
-                const overSurface = player.x + playerWidth > plane.x && player.x < plane.end;
-                return crossesTop && overSurface ? Math.min(highest, plane.y) : highest;
-            }, Infinity);
-            if (surface !== Infinity) {
-                player.y = surface - playerHeight;
-                player.vy = 0;
-                player.grounded = true;
-            }
+        if (player.vy < 0) return;
+        const newBottom = player.y + playerHeight;
+        let surface = null;
+        for (const plane of run.solids) {
+            const crossesTop = oldBottom <= plane.y + .5 && newBottom >= plane.y;
+            const overSurface = player.x + playerWidth > plane.x && player.x < plane.end;
+            if (crossesTop && overSurface && (!surface || plane.y < surface.y)) surface = plane;
+        }
+        if (!surface) return;
+        if (surface.spring) {
+            rebound(player, surface.y, springSpeed);
+            surface.compressedUntil = run.time + .16;
+            run.particles.push({ x: player.x + playerWidth / 2, y: surface.y, expires: run.time + particleDuration, kind: "spring" });
+            events.push({ kind: "spring" });
+        } else {
+            player.y = surface.y - playerHeight;
+            player.vy = 0;
+            player.grounded = true;
+            player.surface = surface;
         }
     }
 
-    function hitsBug(run) {
+    function hitsBug(run, previousFeet, events) {
         const { player } = run;
-        return player.immunity === 0 &&
-            player.y + playerHeight - 5 > groundY - bugHeight + 5 &&
-            player.y + 5 < groundY - 2 &&
-            run.bugs.some(bug => player.x + playerWidth - 6 > bug.x + 5 && player.x + 6 < bug.x + bugWidth - 5);
+        const feet = player.y + playerHeight;
+        const top = groundY - bugHeight;
+        if (feet < top || player.y + 5 >= groundY - 2) return false;
+
+        const index = run.bugs.findIndex(bug =>
+            player.x + playerWidth - 6 > bug.x + 5 && player.x + 6 < bug.x + bugWidth - 5
+        );
+        if (index < 0) return false;
+        if (player.vy >= 0 && previousFeet <= top + .5) {
+            const [bug] = run.bugs.splice(index, 1);
+            rebound(player, top, stompSpeed);
+            run.particles.push({ x: bug.x + bugWidth / 2, y: top, expires: run.time + particleDuration, kind: "stomp" });
+            events.push({ kind: "stomp" });
+            return false;
+        }
+        return player.immunity === 0 && feet > top + 10;
     }
 
     function respawn(run) {
-        Object.assign(run.player, {
-            x: run.checkpoint ? run.level.checkpoint + 12 : spawnX,
-            y: groundY - playerHeight,
-            vx: 0,
-            vy: 0,
-            grounded: true,
-            facing: 1,
-            grace: 0,
-            buffer: 0,
-            immunity: .7,
-        });
+        Object.assign(run.player, playerAt(run.checkpoint ? run.level.checkpoint + 12 : spawnX, .7));
         run.atExit = false;
     }
 
@@ -117,7 +164,7 @@ const questEngine = (() => {
             const dy = y - limit(y, player.y, player.y + playerHeight);
             if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
             run.collected.add(id);
-            run.particles.push({ x, y, expires: run.time + .46, file: id === "file" });
+            run.particles.push({ x, y, expires: run.time + particleDuration, kind: id === "file" ? "file" : "coin" });
             events.push({ kind: "pickup", id });
         }
     }
@@ -146,10 +193,12 @@ const questEngine = (() => {
         for (let frame = 0; frame < steps && !run.finished; frame++) {
             run.time += dt;
             moveBugs(run);
+            moveRafts(run);
+            const previousFeet = run.player.y + playerHeight;
             movePlayer(run, control, dt, events);
             if (control.jump) control = { ...control, jump: false };
             const fell = run.player.y > height + 35;
-            if (fell || hitsBug(run)) {
+            if (fell || hitsBug(run, previousFeet, events)) {
                 respawn(run);
                 events.push({ kind: fell ? "fall" : "bug" });
                 break;
@@ -166,5 +215,5 @@ const questEngine = (() => {
         return events;
     }
 
-    return { width, height, groundY, playerWidth, playerHeight, bugWidth, bugHeight, create, step };
+    return { width, height, groundY, playerWidth, playerHeight, bugWidth, bugHeight, particleDuration, create, step };
 })();
