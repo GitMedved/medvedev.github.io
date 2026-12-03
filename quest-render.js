@@ -386,6 +386,46 @@ const drawQuest = (() => {
         label(ctx, text, x, base - height - 5);
     }
 
+    function drawFinishFlag(ctx, x, title, open) {
+        const y = base - 24;
+        ctx.fillStyle = "#604a30";
+        ctx.fillRect(x - 2, y, 2, 24);
+        ctx.fillStyle = open ? "#356b4d" : "#7a6b4b";
+        ctx.fillRect(x, y, 17, 13);
+        ctx.fillStyle = open ? "#fffce7" : "#edd2a6";
+        for (let row = 0; row < 3; row++) {
+            for (let column = row % 2; column < 4; column += 2) {
+                ctx.fillRect(x + column * 4, y + row * 4, 4, 4);
+            }
+        }
+        label(ctx, title, x + 2, y - 6);
+    }
+
+    function drawBridge(ctx, bridge, time, motion) {
+        const age = time - bridge.breaksAt;
+        if (age >= .35 || (age >= 0 && !motion)) return;
+        const left = px(bridge.x);
+        const width = px(bridge.end) - left;
+        const y = px(bridge.y);
+        const cracked = bridge.breaksAt !== Infinity;
+        if (age < 0) {
+            ctx.fillStyle = "#92643e";
+            ctx.fillRect(left + 2, y + 4, 2, base + 15 - y);
+            ctx.fillRect(left + width - 4, y + 4, 2, base + 15 - y);
+            ctx.fillRect(left, y + 3, width, 3);
+        }
+        for (let x = 0; x < width; x += 5) {
+            const drop = age >= 0 ? Math.floor(age ** 2 * (100 + x % 9 * 16)) : 0;
+            const wobble = cracked && age < 0 && motion ? Math.floor(time * 22 + x) % 2 : 0;
+            const top = y + drop + wobble;
+            const strip = Math.min(4, width - x);
+            ctx.fillStyle = cracked ? "#e3ab60" : "#eac787";
+            ctx.fillRect(left + x, top, strip, 2);
+            ctx.fillStyle = "#9a6544";
+            ctx.fillRect(left + x, top + 2, strip, 2);
+        }
+    }
+
     function drawSpring(ctx, spring, run, copy, motion) {
         const x = px(spring.x);
         const width = px(spring.end) - x;
@@ -435,7 +475,8 @@ const drawQuest = (() => {
         const left = px(x) - Math.floor(width / 2);
         const top = px(y) - Math.floor(art.height / 2) + lift;
         ctx.drawImage(art, left, top, width, art.height);
-        label(ctx, file ? copy.file : questSkillNames[id], px(x), top - 7, "#734c38");
+        const title = file ? copy.file : questSkillNames[id];
+        if (title) label(ctx, title, px(x), top - 7, "#734c38");
     }
 
     function drawBeetle(ctx, bug, time, motion) {
@@ -506,6 +547,9 @@ const drawQuest = (() => {
         ctx.save();
         ctx.translate(-camera, 0);
         drawTerrain(ctx, run, camera, right, theme, motion);
+        for (const bridge of run.bridges) {
+            if (px(bridge.end) >= camera && px(bridge.x) <= right) drawBridge(ctx, bridge, run.time, motion);
+        }
         for (const spring of run.springs) {
             if (px(spring.end) + 28 >= camera && px(spring.x) - 28 <= right) drawSpring(ctx, spring, run, copy, motion);
         }
@@ -521,8 +565,10 @@ const drawQuest = (() => {
             drawMarker(ctx, checkpoint, run.checkpoint ? copy.reached : copy.flag, false);
         }
         if (exit + 32 >= camera && exit - 32 <= right) {
-            const open = run.collected.size === run.level.pickups.length;
-            drawMarker(ctx, exit, open ? copy.exit : copy.gather, true);
+            const open = run.collected.size >= run.requiredPickups;
+            const title = open ? copy.exit : copy.gather;
+            if (run.level.requiredPickups) drawFinishFlag(ctx, exit, title, open);
+            else drawMarker(ctx, exit, title, true);
         }
         for (const pickup of run.level.pickups) {
             const [id, x] = pickup;

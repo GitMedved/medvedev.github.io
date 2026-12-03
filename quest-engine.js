@@ -14,6 +14,7 @@ const questEngine = (() => {
     const jumpSpeed = 635;
     const stompSpeed = 540;
     const springSpeed = 835;
+    const bridgeDelay = .52;
     const particleDuration = .46;
     const pickupRadius = 23;
 
@@ -29,6 +30,9 @@ const questEngine = (() => {
             x, y, end: x + width, spring: true, compressedUntil: 0,
         }));
         const rafts = (level.rafts ?? []).map(raft => ({ ...raft, x: raft.start, end: raft.start + raft.width }));
+        const bridges = (level.bridges ?? []).map(([x, y, width]) => ({
+            x, y, end: x + width, fragile: true, breaksAt: Infinity,
+        }));
         return {
             level,
             player: playerAt(spawnX),
@@ -37,13 +41,16 @@ const questEngine = (() => {
                 ...level.ledges.map(([x, y, size]) => ({ x, end: x + size, y })),
                 ...springs,
                 ...rafts,
+                ...bridges,
             ],
             springs,
             rafts,
+            bridges,
             bugs: level.bugs.map(([start, end, speed], index) => ({
                 x: start, start, end, speed, offset: index * 19, facing: 1,
             })),
             collected: new Set(inventory),
+            requiredPickups: level.requiredPickups ?? level.pickups.length,
             time: 0,
             checkpoint: false,
             atExit: false,
@@ -113,6 +120,7 @@ const questEngine = (() => {
         const newBottom = player.y + playerHeight;
         let surface = null;
         for (const plane of run.solids) {
+            if (plane.fragile && run.time >= plane.breaksAt) continue;
             const crossesTop = oldBottom <= plane.y + .5 && newBottom >= plane.y;
             const overSurface = player.x + playerWidth > plane.x && player.x < plane.end;
             if (crossesTop && overSurface && (!surface || plane.y < surface.y)) surface = plane;
@@ -128,6 +136,10 @@ const questEngine = (() => {
             player.vy = 0;
             player.grounded = true;
             player.surface = surface;
+            if (surface.fragile && surface.breaksAt === Infinity) {
+                surface.breaksAt = run.time + bridgeDelay;
+                events.push({ kind: "bridge" });
+            }
         }
     }
 
@@ -153,6 +165,7 @@ const questEngine = (() => {
 
     function respawn(run) {
         Object.assign(run.player, playerAt(run.checkpoint ? run.level.checkpoint + 12 : spawnX, .7));
+        for (const bridge of run.bridges) bridge.breaksAt = Infinity;
         run.atExit = false;
     }
 
@@ -173,13 +186,13 @@ const questEngine = (() => {
         const exitX = run.level.length - 102;
         const near = run.player.x + playerWidth >= exitX - 14 &&
             run.player.y + playerHeight >= groundY - 62;
-        if (near && !run.atExit) {
-            const remaining = run.level.pickups.length - run.collected.size;
-            if (remaining) {
-                events.push({ kind: "missing", remaining });
-            } else {
+        if (near) {
+            const remaining = run.requiredPickups - run.collected.size;
+            if (remaining <= 0) {
                 run.finished = true;
                 events.push({ kind: "finish" });
+            } else if (!run.atExit) {
+                events.push({ kind: "missing", remaining });
             }
         }
         run.atExit = near;

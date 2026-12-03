@@ -77,6 +77,21 @@ button:disabled { cursor: default; }
 .language-nav a { min-width: 44px; padding-inline: .35rem; font: 650 .85rem/1 var(--ui); }
 .view-nav a[aria-current], .language-nav a[aria-current] { border-color: var(--line); background: var(--surface); color: var(--accent); }
 .view-nav a:hover, .language-nav a:hover { color: var(--text); }
+.view-nav [data-view="daily"] {
+    display: flex;
+    gap: .45rem;
+    color: #62492c;
+    white-space: nowrap;
+}
+.view-nav [data-view="daily"]::before {
+    content: "";
+    width: .65rem;
+    height: .75rem;
+    flex: 0 0 .65rem;
+    clip-path: polygon(20% 0, 80% 0, 100% 22%, 100% 78%, 80% 100%, 20% 100%, 0 78%, 0 22%);
+    background: linear-gradient(90deg, #9d5d28 15%, #f7d073 15% 69%, #c17b2a 69%);
+}
+.view-nav [data-view="daily"][aria-current] { border-color: #e9c989; background: #fff0cc; color: #503b22; }
 
 .quest-heading {
     display: flex;
@@ -149,6 +164,36 @@ button:disabled { cursor: default; }
     white-space: nowrap;
 }
 .window-actions { display: flex; align-items: center; gap: .35rem; }
+
+.race-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem clamp(.6rem, 2vw, 1.35rem);
+    padding: .25rem .85rem;
+    border-block: 1px solid #ead6a7;
+    background: #f9efd6;
+    color: #553e28;
+    font-size: .84rem;
+    font-weight: 650;
+}
+.race-hud > span { white-space: nowrap; }
+.race-hud b { margin-inline-start: .16rem; font-variant-numeric: tabular-nums; }
+.race-hud [data-ready="true"] { color: #226046; }
+.race-hud button {
+    margin-inline-start: auto;
+    min-height: 44px;
+    padding: .28rem .6rem;
+    border: 1px solid #d5bc88;
+    border-radius: .4rem;
+    background: #fff9e8;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 700;
+}
+.race-hud button:disabled { opacity: .65; }
+.race-hud button:hover:not(:disabled) { border-color: #806039; }
+.race-hud kbd { margin-inline-start: .16rem; padding: .1rem .24rem; border-radius: .18rem; background: #f0dfb4; }
 
 .pause-button, .sound-button {
     min-height: 44px;
@@ -312,6 +357,58 @@ button:disabled { cursor: default; }
 .chapter-panel progress::-webkit-progress-bar { background: var(--surface); }
 .chapter-panel progress::-webkit-progress-value { background: var(--accent); }
 .chapter-panel progress::-moz-progress-bar { background: var(--accent); }
+
+.race-panel .panel-heading time { color: var(--accent); font-size: .86rem; font-weight: 750; }
+.race-records { display: grid; gap: .48rem; margin: 0; }
+.race-records > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .6rem;
+    padding: .5rem .65rem;
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    background: #f0f5eb;
+    font-size: .88rem;
+}
+.race-records dd { margin: 0; color: var(--accent); font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.race-records [data-race-friend-row] { border-color: #e7ca8d; background: #fff1d2; }
+.race-medals h3, .race-history h3 { font-size: .98rem; }
+.race-medals ul, .race-history ul { list-style: none; margin: .42rem 0 0; padding: 0; }
+.race-medals li { display: grid; grid-template-columns: 1rem 1fr auto; align-items: center; gap: .4rem; padding-block: .3rem; font-size: .86rem; }
+.race-medals strong { font-weight: 650; font-variant-numeric: tabular-nums; }
+.medal-mark {
+    width: .8rem;
+    height: .8rem;
+    border-radius: .2rem;
+    border: 1px solid #a4752d;
+    background: #edc870;
+    box-shadow: inset 0 2px #ffffff7d;
+}
+.medal-mark[data-medal="silver"] { border-color: #6b8c85; background: #bdd2ca; }
+.medal-mark[data-medal="bronze"] { border-color: #966547; background: #d99e76; }
+.race-history { border-top: 1px solid var(--line); padding-top: .8rem; }
+.race-history ul { display: grid; gap: .38rem; }
+.race-history a:not(.quest-button) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: .14rem .5rem;
+    min-height: 44px;
+    padding: .4rem .55rem;
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    background: #f8f9f2;
+    color: var(--text);
+    text-decoration: none;
+    font-size: .86rem;
+    font-weight: 650;
+}
+.race-history a:not(.quest-button):hover { border-color: var(--focus); }
+.race-history-date { color: var(--muted); font-weight: 500; text-align: end; }
+.race-history-score { color: var(--accent); grid-column: 1 / -1; font-size: .79rem; font-variant-numeric: tabular-nums; }
+.race-history-score:empty { display: none; }
+.race-history .quest-button { justify-self: start; margin-top: .32rem; padding-inline: 0; }
 
 .chapter-list, .inventory-list { list-style: none; margin: 0; padding: 0; }
 .chapter-list { display: grid; gap: .48rem; }
@@ -492,6 +589,43 @@ body:has(.quest-dialog[open]) { overflow: hidden; }
 .dossier-content .project h3 { font-size: 1.3rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
 
+.race-ticket {
+    --ticket-color: #fff6d7;
+    --ticket-rule: #c88d35;
+    position: relative;
+    overflow: hidden;
+    margin-top: .7rem;
+    padding: 1.35rem clamp(.85rem, 4vw, 1.5rem) 1.05rem;
+    border: 1px solid #cbbd9e;
+    border-radius: .5rem;
+    background: var(--ticket-color);
+    color: #293b31;
+}
+.race-ticket[data-medal="silver"] { --ticket-color: #eaf1ed; --ticket-rule: #6d9289; }
+.race-ticket[data-medal="bronze"] { --ticket-color: #f7e8dc; --ticket-rule: #b4714f; }
+.race-ticket::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: .52rem;
+    background: repeating-conic-gradient(var(--ticket-rule) 0 25%, transparent 0 50%) 0 0 / 1.04rem 1.04rem;
+}
+.ticket-trail { font-weight: 750; }
+.ticket-time { display: block; margin-block: .05rem .36rem; font: 850 clamp(2.6rem, 11vw, 4.6rem)/1.1 var(--ui); font-variant-numeric: tabular-nums; letter-spacing: -.065em; }
+.ticket-grade { font-weight: 750; }
+.ticket-bonuses, .ticket-compare { margin-top: .35rem; }
+.ticket-compare { color: #25583f; font-weight: 700; }
+.share-feedback:not(:empty) { margin-top: .68rem; color: var(--accent); }
+.share-fallback {
+    display: block;
+    width: 100%;
+    min-height: 6.5rem;
+    padding: .5rem;
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    font: .88rem/1.4 var(--ui);
+}
+
 @media (max-width: 67rem) {
     .quest-layout { grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 28%); }
 }
@@ -512,7 +646,7 @@ body:has(.quest-dialog[open]) { overflow: hidden; }
 @media (max-width: 35rem) {
     .site-header { grid-template-columns: 1fr auto; gap: .12rem .6rem; }
     .view-nav { grid-row: 2; grid-column: 1 / -1; }
-    .view-nav a { min-height: 44px; font-size: .86rem; }
+    .view-nav a { min-height: 44px; padding-inline: .57rem; font-size: .86rem; }
     .language-nav { grid-row: 1; grid-column: 2; }
     .quest-heading h1 { font-size: clamp(2.8rem, 12vw, 4.1rem); }
     .window-bar { gap: .42rem; padding-inline: .5rem; }
@@ -520,6 +654,7 @@ body:has(.quest-dialog[open]) { overflow: hidden; }
     .window-bar h2 { font-size: .82rem; overflow-wrap: anywhere; }
     .pause-button, .sound-button { padding-inline: .38rem; font-size: .74rem; }
     .sound-button [data-sound-label] { display: none; }
+    .race-hud { padding-inline: .55rem; font-size: .78rem; }
     .control-bar { font-size: .78rem; padding-inline: .64rem; }
     .game-status { flex-basis: 100%; min-height: 2.05rem; }
     .dossier-content .project-preview { aspect-ratio: 2.1; }
@@ -528,6 +663,7 @@ body:has(.quest-dialog[open]) { overflow: hidden; }
 @media (pointer: coarse), (max-width: 35rem) {
     .key-guide { display: none; }
     .touch-guide { display: flex; gap: .35rem; flex: 1 0 100%; }
+    .race-hud kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
     .quest *, .quest-dialog * { transition: none !important; }

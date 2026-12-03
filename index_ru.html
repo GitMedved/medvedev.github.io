@@ -5,12 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f8f7ef">
     <title>Evgenii Medvedev QA-portfolio ©</title>
+    <meta name="description" content="Оригинальный пиксельный платформер. Пройдите трассу дня и бросьте вызов другу.">
+    <meta property="og:title" content="QA Quest">
+    <meta property="og:description" content="Оригинальный пиксельный платформер. Пройдите трассу дня и бросьте вызов другу.">
+    <meta property="og:type" content="website">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="quest.css">
     <script src="quest-levels.js" defer></script>
     <script src="quest-engine.js" defer></script>
     <script src="quest-render.js" defer></script>
     <script src="quest-audio.js" defer></script>
+    <script src="quest-daily.js" defer></script>
     <script src="quest.js" defer></script>
 </head>
 <body>
@@ -22,7 +27,8 @@
                 <span>QA Quest</span>
             </a>
             <nav class="view-nav" aria-label="Режим портфолио">
-                <a href="#game" data-view="game" hidden>Игра</a>
+                <a href="#game" data-view="game" hidden>Сюжет</a>
+                <a href="?daily" data-view="daily" hidden>Забег дня</a>
                 <a href="#portfolio" data-view="portfolio">Портфолио</a>
             </nav>
             <nav class="language-nav" aria-label="Язык">
@@ -37,7 +43,7 @@
                 <div class="quest-heading">
                     <div>
                         <h1 id="quest-title">QA <span>Quest</span></h1>
-                        <p>Пройдите три природные тропы и откройте моё портфолио по пути.</p>
+                        <p data-game-intro>Пройдите три природные тропы и откройте моё портфолио по пути.</p>
                     </div>
                     <a class="quest-profile" href="#about">
                         <img src="assets/img/avatar-portfolio.webp" alt="" width="48" height="48">
@@ -57,6 +63,11 @@
                                     <span data-sound-label>Звук вкл.</span>
                                 </button>
                             </div>
+                        </div>
+                        <div class="race-hud" data-race-hud hidden>
+                            <span>Время <b data-race-timer>0:00</b></span>
+                            <span>Монеты <b data-race-coins>0 / 5</b></span>
+                            <button type="button" data-race-retry title="Заново (R)" disabled>Заново <kbd>R</kbd></button>
                         </div>
                         <div class="stage" data-stage tabindex="0" role="region" aria-label="Игровое поле" aria-describedby="control-hint">
                             <canvas data-canvas width="320" height="180" aria-hidden="true"></canvas>
@@ -82,7 +93,7 @@
                         </div>
                     </section>
 
-                    <aside class="chapter-panel" aria-labelledby="journal-title">
+                    <aside class="chapter-panel" aria-labelledby="journal-title" data-story-panel>
                         <div class="panel-heading">
                             <h2 id="journal-title">Главы</h2>
                             <span data-count aria-hidden="true">0 / 3</span>
@@ -119,6 +130,30 @@
                             <ul class="inventory-list" data-inventory></ul>
                         </div>
                         <button class="quest-button quiet" data-reset type="button" hidden>Начать заново</button>
+                    </aside>
+                    <aside class="chapter-panel race-panel" aria-labelledby="race-panel-title" data-race-panel hidden>
+                        <div class="panel-heading">
+                            <h2 id="race-panel-title">Рекорды</h2>
+                            <time data-race-date></time>
+                        </div>
+                        <dl class="race-records">
+                            <div><dt>Личный рекорд</dt><dd data-race-best>—</dd></div>
+                            <div data-race-friend-row hidden><dt>Время друга</dt><dd data-race-friend></dd></div>
+                            <div><dt>Серия забегов</dt><dd data-race-streak>—</dd></div>
+                        </dl>
+                        <div class="race-medals">
+                            <h3>Медали</h3>
+                            <ul>
+                                <li><span class="medal-mark" data-medal="gold" aria-hidden="true"></span>Золото <strong data-race-gold></strong></li>
+                                <li><span class="medal-mark" data-medal="silver" aria-hidden="true"></span>Серебро <strong data-race-silver></strong></li>
+                                <li><span class="medal-mark" data-medal="bronze" aria-hidden="true"></span>Бронза <strong>Финиш</strong></li>
+                            </ul>
+                        </div>
+                        <div class="race-history">
+                            <h3>Недавние трассы</h3>
+                            <ul data-race-history></ul>
+                            <a class="quest-button quiet" href="?daily" data-race-today hidden>Сегодняшняя трасса</a>
+                        </div>
                     </aside>
                 </div>
             </section>
